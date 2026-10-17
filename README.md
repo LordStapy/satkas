@@ -47,7 +47,6 @@ satkas
 Missing / limitations:
 
 - Example scripts were not updated, they are most likely broken.
-- P2P layer is not exposed to UI yet, makers are hardcoded.
 - UI is Taker only, Maker interface TBD.
 - DB is NOT encrypted, all configs (including passwords) are stored in plaintext.
 

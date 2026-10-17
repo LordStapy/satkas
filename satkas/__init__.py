@@ -1,6 +1,6 @@
 
 __name__ = 'satkas'
-__version__ = '0.1.1'
+__version__ = '0.2.0'
 __author__ = 'LordStapy'
 __license__ = 'LGPL-3.0-only'
 __url__ = 'https://github.com/LordStapy/satkas'
