@@ -4,12 +4,11 @@ import os
 from kivy.animation import Animation
 from kivy.app import App
 from kivy.lang import Builder
-from kivy.metrics import dp
-from kivy.properties import AliasProperty, ColorProperty, NumericProperty, ObjectProperty
+from kivy.properties import AliasProperty, ColorProperty, ObjectProperty
 from kivymd.uix.card import MDCard
-from kivymd.uix.gridlayout import MDGridLayout
 from kivymd.uix.boxlayout import MDBoxLayout
 
+from satkas.ui.common.adaptive_card_grid import AdaptiveCardGrid  # used by the kv
 from satkas.ui.screens.base_responsive_layout import (
     BaseResponsiveLayout,
     DesktopLayout,
@@ -62,34 +61,6 @@ class Dashboard(MDBoxLayout):
     def _pull_services(self, keys=None):
         for key in keys or _SERVICE_KEYS:
             setattr(self, key, getattr(self._sm, key))
-
-
-class AdaptiveCardGrid(MDGridLayout):
-    """Grid that sizes itself to N capped cards and recenters in the parent."""
-
-    max_card_width = NumericProperty(dp(360))
-    max_cols = NumericProperty(3)
-
-    def on_parent(self, instance, parent):
-        # Must watch the parent: size_hint_x is None, so our own width is
-        # assigned here and cannot be the resize signal (that would cycle).
-        if parent:
-            parent.bind(width=self._reflow)
-            self._reflow()
-
-    def _reflow(self, *_args):
-        parent = self.parent
-        if not parent:
-            return
-        spacing = self.spacing[0]
-        avail = parent.width
-        cols = min(
-            max(len(self.children), 1),
-            int(self.max_cols),
-            max(1, int((avail + spacing) // (self.max_card_width + spacing))),
-        )
-        self.cols = cols
-        self.width = min(avail, cols * self.max_card_width + (cols - 1) * spacing)
 
 
 Builder.load_file(os.path.join(os.path.dirname(__file__), 'dashboard_screen.kv'))

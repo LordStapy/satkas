@@ -1,0 +1,83 @@
+<BookRow>:
+    orientation: "horizontal"
+    spacing: 0
+    size_hint_y: None
+    padding: dp(12), 0
+
+
+<BookView>:
+    orientation: "vertical"
+    spacing: dp(8)
+    # 100px is Kivy's size before the window lays out. The old book ignored it.
+    narrow: self.width > 100 and self.width < 2 * self.col_min + dp(8) + dp(12)
+
+    MDBoxLayout:
+        id: heads
+        orientation: "horizontal"
+        size_hint_x: None if root.stacked else 1
+        size_hint_y: None
+        height: root.header_height
+        width: min(dp(540) + dp(12), root.ids.columns.width) if root.stacked and root.ids else self.width
+        spacing: 0 if root.stacked else dp(8)
+        padding: dp(6), 0
+        pos_hint: {"center_x": 0.5} if root.stacked else {}
+
+        MDBoxLayout:
+            id: bids_head
+            orientation: "vertical"
+            size_hint_x: None if root.stacked else 0.5
+            size_hint_max_x: dp(540)
+            width: 0 if root.stacked else self.width
+            opacity: 0 if root.stacked else 1
+
+        MDBoxLayout:
+            id: asks_head
+            orientation: "vertical"
+            size_hint_x: 1 if root.stacked else 0.5
+            size_hint_max_x: dp(540)
+
+    MDScrollView:
+        id: scroll
+        do_scroll_x: False
+
+        MDBoxLayout:
+            id: columns
+            orientation: "vertical" if root.stacked else "horizontal"
+            size_hint_y: None
+            height: 0
+            spacing: dp(8)
+            padding: dp(6), 0
+
+            MDBoxLayout:
+                id: bids_col
+                orientation: "vertical"
+                size_hint_x: None if root.stacked else 0.5
+                size_hint_max_x: dp(540)
+                width: min(dp(540), max(0, self.parent.width - dp(12))) if root.stacked and self.parent else self.width
+                size_hint_y: None
+                height: 0
+                pos_hint: {"center_x": 0.5, "top": 1} if root.stacked else {"top": 1}
+                canvas.before:
+                    Color:
+                        rgba: 0.357, 0.839, 0.604, 1
+                    RoundedRectangle:
+                        pos: self.x - dp(3), self.y
+                        size: dp(3), self.height
+                        radius: [dp(1.5)]
+
+            MDBoxLayout:
+                id: asks_col
+                orientation: "vertical"
+                size_hint_x: None if root.stacked else 0.5
+                size_hint_max_x: dp(540)
+                width: min(dp(540), max(0, self.parent.width - dp(12))) if root.stacked and self.parent else self.width
+                size_hint_y: None
+                height: 0
+                pos_hint: {"center_x": 0.5, "top": 1} if root.stacked else {"top": 1}
+                canvas.before:
+                    Color:
+                        rgba: 1, 0.541, 0.478, 1
+                    RoundedRectangle:
+                        pos: (self.x - dp(3), self.y) if root.stacked else (self.right, self.y)
+                        size: dp(3), self.height
+                        radius: [dp(1.5)]

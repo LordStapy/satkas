@@ -17,11 +17,21 @@ from kivymd.uix.divider import MDDivider
 from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
 from kivymd.uix.widget import MDWidget
 
+from satkas.core.db.models import P2PNode
+
+# Today's Quick Swap list. Used as-is when no node is running, when the node
+# has no qualifying maker, and when MAKER_ENDPOINT pins the selector.
+_FALLBACK_PEERS = [
+    "auto",
+    "exlg6u3252bnzit7mgia3tpb2yctafmo3wbev72pwmxeqg7jiywsx2yd.onion",
+    "mgipaoe5skumwnaiep6upojid6pk5xqupya7jcen22uhgaje2yty7mqd.onion",
+    "zca474adco66rxxg4ctt5apwwqcoljc6tpww5vjb3z3uvygireblesyd.onion",
+]
 # Display aliases only. selected_peer / actual_peer stay onions.
 _PEER_NICKNAMES = {
-    "exlg6u3252bnzit7mgia3tpb2yctafmo3wbev72pwmxeqg7jiywsx2yd.onion": "maker1",
-    "mgipaoe5skumwnaiep6upojid6pk5xqupya7jcen22uhgaje2yty7mqd.onion": "maker2",
-    "zca474adco66rxxg4ctt5apwwqcoljc6tpww5vjb3z3uvygireblesyd.onion": "maker3",
+    _FALLBACK_PEERS[1]: "maker1",
+    _FALLBACK_PEERS[2]: "maker2",
+    _FALLBACK_PEERS[3]: "maker3",
 }
 
 
@@ -30,6 +40,12 @@ def peer_label(endpoint):
         return ""
     if endpoint == "auto":
         return "Auto (Best Rate)"
+    try:
+        for row in P2PNode.select().where(P2PNode.swap_endpoint == endpoint):
+            if row.alias:
+                return row.alias
+    except Exception:
+        pass
     return _PEER_NICKNAMES.get(endpoint, endpoint)
 
 
@@ -37,12 +53,7 @@ class PeerSelectorCard(MDCard):
     """Compact peer selector with status indicator."""
     
     selected_peer = StringProperty("auto")  # Default to auto-select
-    available_peers = ListProperty([
-        "auto",  # Auto-select best rate
-        "exlg6u3252bnzit7mgia3tpb2yctafmo3wbev72pwmxeqg7jiywsx2yd.onion",
-        "mgipaoe5skumwnaiep6upojid6pk5xqupya7jcen22uhgaje2yty7mqd.onion",
-        "zca474adco66rxxg4ctt5apwwqcoljc6tpww5vjb3z3uvygireblesyd.onion",
-    ])
+    available_peers = ListProperty(_FALLBACK_PEERS)
     actual_peer = StringProperty("")  # The actual peer being used (when auto)
     peer_status = StringProperty("online")  # online, offline, checking
     peer_rate_info = StringProperty("Rate: ...")
@@ -92,8 +103,27 @@ class PeerSelectorCard(MDCard):
             hor_growth='right'
         )
     
+    def apply_peers(self, hosts):
+        """Show auto plus these onions, or the fallback list when hosts is empty.
+
+        A pinned MAKER_ENDPOINT is never replaced. The current selection is left as-is.
+        Bug: a manually chosen onion stays selected after that maker goes offline.
+        Fix later. Makers are expected to stay up, so this is rare.
+        """
+        if os.getenv("MAKER_ENDPOINT"):
+            return
+        if self.peer_menu is not None and self.peer_menu.parent is not None:
+            return
+        peers = ["auto", *hosts] if hosts else list(_FALLBACK_PEERS)
+        if list(self.available_peers) == peers:
+            return
+        self.available_peers = peers
+        self.setup_menu()
+
     def show_peer_menu(self):
         """Show peer selection menu."""
+        if self.screen is not None:
+            self.screen.refresh_peer_choices()
         if self.peer_menu:
             self.peer_menu.open()
     

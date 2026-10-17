@@ -233,6 +233,18 @@ class QuickSwapV2Screen(MDScreen):
         if self.refresh_rate_task and not self.refresh_rate_task.done():
             self.refresh_rate_task.cancel()
     
+    def refresh_peer_choices(self):
+        """Point the selector at online makers. Empty means the fallback list."""
+        node = getattr(getattr(self, 'app', None), 'taker_p2p_node', None)
+        if node is None:
+            self.ids.peer_selector.apply_peers([])
+            return
+        try:
+            hosts = node.online_makers()
+        except Exception:
+            return
+        self.ids.peer_selector.apply_peers(hosts)
+
     def restart_rate_refresh(self):
         """Kill ongoing refresh task and start a new one immediately."""
         # Cancel existing task
@@ -277,6 +289,8 @@ class QuickSwapV2Screen(MDScreen):
                 if editor.is_collapsed:
                     await asyncio.sleep(1)
                     continue
+
+                self.refresh_peer_choices()
                 
                 # Query rates for both directions
                 kas_amount = editor.kas_amount if editor.kas_amount > 0 else 0

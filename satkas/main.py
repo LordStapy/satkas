@@ -11,6 +11,7 @@ os.environ["KCFG_KIVY_LOG_LEVEL"] = "error"
 from satkas.core.services import ServiceManager
 service_manager = ServiceManager()
 from satkas.core.swapper.taker import Taker
+from satkas.core.p2p.taker_p2p_node import TakerNode
 import asyncio
 
 import traceback
@@ -20,9 +21,12 @@ Config.set('input', 'mouse', 'mouse,disable_multitouch')
 
 from kivy.lang import Builder
 from kivy.base import ExceptionManager, ExceptionHandler
+from kivy.core.text import LabelBase
+from kivy.resources import resource_find
 from kivymd.uix.screen import MDScreen
 from kivy.uix.screenmanager import ScreenManager, FadeTransition
 from kivymd.uix.boxlayout import MDBoxLayout
+
 from kivymd.theming import OptionProperty, ThemeManager
 from kivy.animation import Animation
 from kivy.clock import Clock
@@ -38,6 +42,7 @@ from satkas.core.db.models import Setting
 from satkas.ui.screens.setup_wizard import SetupWizard
 from satkas.ui.screens.dashboard_screen import DashboardScreen
 from satkas.ui.screens.quick_swap_v2 import QuickSwapV2Screen
+from satkas.ui.screens.explore_screen import ExploreScreen
 from kivy.utils import hex_colormap
 
 logging.getLogger('taker').setLevel(logging.INFO)
@@ -62,9 +67,13 @@ class KaspaThemeManager(ThemeManager):
     )
 
     def __init__(self, *args, **kwargs):
+        LabelBase.register(
+            name="RobotoMono",
+            fn_regular=resource_find("data/fonts/RobotoMono-Regular.ttf"),
+        )
         super().__init__(*args, **kwargs)
         self.primary_palette = 'Kaspa'
-
+        
 
 class LoadingScreen(MDScreen):
     """Loading screen that displays while the app initializes."""
@@ -218,6 +227,9 @@ class RootScreenManager(ScreenManager):
                 wallet_passwd='',
                 service_manager=self.app.service_manager,
             )
+            loop = asyncio.get_running_loop()
+            self.app.taker_p2p_node = TakerNode(loop, self.app.taker)
+            loop.create_task(self.app.taker_p2p_node.status_check(infinite_loop=True))
             # add screens to main screen
             main_screen = self.get_screen("main_screen")
             main_screen.children[0].ids.screen_manager.add_widget(
@@ -228,6 +240,9 @@ class RootScreenManager(ScreenManager):
             # )
             main_screen.children[0].ids.screen_manager.add_widget(
                 self.app.dashboard_screen
+            )
+            main_screen.children[0].ids.screen_manager.add_widget(
+                self.app.explore_screen
             )
             self.current = "main_screen"
         else:
@@ -246,10 +261,12 @@ class SatKasApp(MDApp):
         self.theme_cls = KaspaThemeManager()
         self.service_manager = service_manager
         self.taker = Taker  # NOTE: we are not instanciating the taker yet, later we'll call self.taker() with the correct parameters
+        self.taker_p2p_node = None
         self.maker = None
         self._dashboard_screen = None
         self._quick_swap_screen = None
         self._quick_swap_v2_screen = None
+        self._explore_screen = None
 
     @property
     def dashboard_screen(self):
@@ -264,6 +281,13 @@ class SatKasApp(MDApp):
         if self._quick_swap_v2_screen is None:
             self._quick_swap_v2_screen = QuickSwapV2Screen(name='quick_swap_v2_screen')
         return self._quick_swap_v2_screen
+
+    @property
+    def explore_screen(self):
+        """Lazy-load the explore screen."""
+        if self._explore_screen is None:
+            self._explore_screen = ExploreScreen(name='explore_screen')
+        return self._explore_screen
 
     def build(self):
         """Build the app with the responsive layout."""
@@ -280,12 +304,14 @@ class SatKasApp(MDApp):
         return manager
 
     def on_stop(self):
+        # When a maker UI owns a MakerNode, close that node here.
         self.service_manager.disable_all_services()
 
 
 def main():
     loop = asyncio.get_event_loop()
     loop.run_until_complete(SatKasApp().async_run(async_lib='asyncio'))
+    # if we have a maker node closing, wait for the closing task here
     # wait for all tasks to complete
     all_tasks = asyncio.all_tasks(loop=loop)
     [t.cancel() for t in all_tasks]

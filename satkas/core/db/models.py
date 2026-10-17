@@ -122,11 +122,21 @@ class TakerWallet(WalletModel):
     pass
 
 
-# not using p2p table yet
 class P2PNode(BaseModel):
-    pubkey = CharField()
-    p2p_endpoint = CharField()
-    swap_endpoint = CharField()
+    pubkey = CharField(unique=True, index=True)
+    role = CharField()  # server / client
+    p2p_endpoint = CharField(null=True)
+    swap_endpoint = CharField(null=True)
+    clearnet_p2p_endpoint = CharField(null=True)
+    clearnet_swap_endpoint = CharField(null=True)
+    alias = CharField(null=True)
+    favourite = BooleanField(default=False)
+    ignored = BooleanField(default=False)
+    score = IntegerField(default=0)
+    source = CharField(default='gossip')  # seed / gossip / manual
+    is_seed = BooleanField(default=False)
+    fail_count = IntegerField(default=0)
+    last_seen = DateTimeField(null=True)
 
 
 class Setting(BaseModel):
@@ -202,7 +212,7 @@ class Setting(BaseModel):
 def initialize_db():
     db.connect()
     db.create_tables([
-        Swap, MakerWallet, TakerWallet, Setting
+        Swap, MakerWallet, TakerWallet, Setting, P2PNode
     ], safe=True)
 
 

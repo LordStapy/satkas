@@ -108,3 +108,12 @@
 
                 MDNavigationDrawerDivider:
 
+                MDNavigationDrawerItem:
+                    active_indicator_color: app.theme_cls.secondaryContainerColor
+                    inactive_indicator_color: app.theme_cls.secondaryContainerColor
+                    on_release: root.select_nav_screen("explore_screen")
+                    MDNavigationDrawerItemText:
+                        text: "Explore"
+
+                MDNavigationDrawerDivider:
+

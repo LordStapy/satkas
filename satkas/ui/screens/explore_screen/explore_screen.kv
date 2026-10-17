@@ -1,0 +1,171 @@
+<ExploreScreen>:
+    MDBoxLayout:
+        orientation: "vertical"
+
+        MDScreenManager:
+            id: panels
+
+            MDScreen:
+                name: "Orderbook"
+
+                MDBoxLayout:
+                    orientation: "vertical"
+                    padding: dp(12)
+                    spacing: dp(8)
+                    size_hint_max_x: dp(1080)
+                    pos_hint: {"center_x": 0.5}
+
+                    MDBoxLayout:
+                        id: book_toolbar
+                        orientation: "horizontal"
+                        size_hint_y: None
+                        height: dp(40)
+                        spacing: dp(8)
+
+                        MDSegmentedButton:
+                            size_hint_y: None
+
+                            MDSegmentedButtonItem:
+                                active: True
+                                on_release: root.set_rail("off-chain")
+
+                                MDSegmentButtonLabel:
+                                    text: "Off-chain"
+
+                            MDSegmentedButtonItem:
+                                on_release: root.set_rail("on-chain")
+
+                                MDSegmentButtonLabel:
+                                    text: "On-chain"
+
+                            MDSegmentedButtonItem:
+                                on_release: root.set_rail("both")
+
+                                MDSegmentButtonLabel:
+                                    text: "Both"
+                        MDIconButton:
+                            id: book_layout
+                            icon: "view-split-vertical"
+                            pos_hint: {"center_y": 0.5}
+                            size_hint_x: None
+                            width: dp(48)
+                            on_release: root.ids.book.switch_layout()
+
+                    BookView:
+                        id: book
+
+                    # MDBoxLayout:
+                    #     id: book_heads
+                    #     orientation: "horizontal"
+                    #     size_hint_x: None if root.vertical_stack else 1
+                    #     size_hint_y: None
+                    #     height: dp(64)
+                    #     width: min(dp(540) + dp(12), root.ids.book_columns.width) if root.vertical_stack and root.ids else self.width
+                    #     spacing: 0 if root.vertical_stack else dp(8)
+                    #     padding: dp(6), 0
+                    #     pos_hint: {"center_x": 0.5} if root.vertical_stack else {}
+                    #
+                    #     MDBoxLayout:
+                    #         id: bids_head
+                    #         orientation: "vertical"
+                    #         size_hint_x: None if root.vertical_stack else 0.5
+                    #         size_hint_max_x: dp(540)
+                    #         width: 0 if root.vertical_stack else self.width
+                    #         opacity: 0 if root.vertical_stack else 1
+                    #
+                    #     MDBoxLayout:
+                    #         id: asks_head
+                    #         orientation: "vertical"
+                    #         size_hint_x: 1 if root.vertical_stack else 0.5
+                    #         size_hint_max_x: dp(540)
+                    #
+                    # MDScrollView:
+                    #     id: orderbook_scroll
+                    #     do_scroll_x: False
+                    #
+                    #     MDBoxLayout:
+                    #         id: book_columns
+                    #         orientation: "vertical" if root.vertical_stack else "horizontal"
+                    #         size_hint_y: None
+                    #         height: 0
+                    #         spacing: dp(8)
+                    #         padding: dp(6), 0
+                    #
+                    #         MDBoxLayout:
+                    #             id: bids_col
+                    #             orientation: "vertical"
+                    #             size_hint_x: None if root.vertical_stack else 0.5
+                    #             size_hint_max_x: dp(540)
+                    #             width: min(dp(540), max(0, self.parent.width - dp(12))) if root.vertical_stack and self.parent else self.width
+                    #             size_hint_y: None
+                    #             height: 0
+                    #             pos_hint: {"center_x": 0.5, "top": 1} if root.vertical_stack else {"top": 1}
+                    #             canvas.before:
+                    #                 Color:
+                    #                     rgba: 0.357, 0.839, 0.604, 1
+                    #                 RoundedRectangle:
+                    #                     pos: self.x - dp(3), self.y
+                    #                     size: dp(3), self.height
+                    #                     radius: [dp(1.5)]
+                    #
+                    #         MDBoxLayout:
+                    #             id: asks_col
+                    #             orientation: "vertical"
+                    #             size_hint_x: None if root.vertical_stack else 0.5
+                    #             size_hint_max_x: dp(540)
+                    #             width: min(dp(540), max(0, self.parent.width - dp(12))) if root.vertical_stack and self.parent else self.width
+                    #             size_hint_y: None
+                    #             height: 0
+                    #             pos_hint: {"center_x": 0.5, "top": 1} if root.vertical_stack else {"top": 1}
+                    #             canvas.before:
+                    #                 Color:
+                    #                     rgba: 1, 0.541, 0.478, 1
+                    #                 RoundedRectangle:
+                    #                     pos: (self.x - dp(3), self.y) if root.vertical_stack else (self.right, self.y)
+                    #                     size: dp(3), self.height
+                    #                     radius: [dp(1.5)]
+
+            MDScreen:
+                name: "Peers"
+
+                MDScrollView:
+                    id: peers_scroll
+                    do_scroll_x: False
+
+                    MDBoxLayout:
+                        id: peers_body
+                        orientation: "vertical"
+                        adaptive_height: True
+                        size_hint_y: None
+                        padding: dp(12)
+
+                        AdaptiveCardGrid:
+                            id: peer_grid
+                            cols: 1
+                            adaptive_height: True
+                            size_hint_x: None
+                            size_hint_y: None
+                            pos_hint: {"center_x": 0.5}
+                            spacing: dp(12)
+                            max_card_width: dp(360)
+                            max_cols: 3
+
+        MDNavigationBar:
+            on_switch_tabs: root.switch_view(*args)
+
+            MDNavigationItem:
+                active: True
+
+                MDNavigationItemIcon:
+                    icon: "book-open-variant"
+
+                MDNavigationItemLabel:
+                    text: "Orderbook"
+
+            MDNavigationItem:
+
+                MDNavigationItemIcon:
+                    icon: "account-multiple"
+
+                MDNavigationItemLabel:
+                    text: "Peers"
