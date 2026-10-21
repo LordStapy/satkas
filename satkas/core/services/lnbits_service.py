@@ -3,8 +3,10 @@ import asyncio
 import logging
 import math
 import os
+import ssl
 import json
 import aiohttp
+import certifi
 from satkas.core.services.base_service import BaseService, PaymentStatus
 
 logger = logging.getLogger('lnbits')
@@ -138,7 +140,9 @@ class LNBitsService(BaseService):
                 break
 
     async def req(self, endpoint='', method='POST',  **kwargs):
-        async with aiohttp.ClientSession() as session:
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector) as session:
             async with session.request(method, f"{self.base_url}/{endpoint}", **kwargs) as response:
                 res = await response.json()
         return res

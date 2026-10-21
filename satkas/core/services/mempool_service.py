@@ -3,10 +3,12 @@ import hashlib
 import logging
 import math
 import os
+import ssl
 import time
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import aiohttp
+import certifi
 
 from satkas.core.services.base_service import BaseService
 from satkas.core.services.bitcoind_service import TxOutput, SpendWitness
@@ -94,7 +96,9 @@ class MempoolService(BaseService):
     async def _request(self, path: str, method: str = 'GET', **kwargs) -> Any:
         url = f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
         timeout = aiohttp.ClientTimeout(total=kwargs.pop('timeout', 30))
-        async with aiohttp.ClientSession(timeout=timeout) as session:
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
             async with session.request(method, url, **kwargs) as response:
                 if response.status == 404:
                     return None
@@ -129,7 +133,9 @@ class MempoolService(BaseService):
             hex_body = hex_body[2:]
         url = f"{self.base_url.rstrip('/')}/tx"
         timeout = aiohttp.ClientTimeout(total=30)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
             async with session.post(
                 url,
                 data=hex_body,

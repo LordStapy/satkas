@@ -1,6 +1,4 @@
 import asyncio
-import aiohttp
-import json
 from typing import Optional, Dict, Any
 from satkas.core.services.base_service import BaseService, ExternalWalletRequired
 
