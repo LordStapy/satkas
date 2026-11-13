@@ -18,10 +18,10 @@ class ScriptBuilder:
     def add_raw_data(self, data):
         data_len = len(data)
 
-        if data_len == 0 or (data_len == 1 and data[0] == 0):
+        if data_len == 0:
             self.script += OP_0
             return
-        elif data_len == 1 and data[0] <= 16:
+        elif data_len == 1 and 1 <= data[0] <= 16:
             self.script += bytes([int.from_bytes(OP_1, byteorder='little') - 1 + data[0]])
             return
         elif data_len == 1 and data[0] == OP_1_NEGATE_VAL[0]:
