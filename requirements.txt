@@ -3,6 +3,7 @@ aiohttp_socks==0.12.0
 asynckivy==0.6.4
 bip44==0.1.6
 bitcoin-utils==0.8.5
+bitstring<5.0.0
 bolt11==2.2.0
 certifi==2026.10.19
 coincurve==20.0.0
