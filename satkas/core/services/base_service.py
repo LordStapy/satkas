@@ -30,9 +30,17 @@ class PaymentStatus:
 
 
 class BaseService(ABC):
+    service_name = ""
+    service_status_string = ""
+    is_enabled = False
+    is_detected = False
     can_refresh = True
     service_icon = "help-circle-outline"
     icon_style = ""
+    DISPLAY_FIELDS = (
+        "service_name", "service_status_string", "is_enabled", "is_detected",
+        "can_refresh", "service_icon", "icon_style",
+    )
 
     def __init__(self, *args, **kwargs):
         # List of callables to be notified when fields change
@@ -57,6 +65,10 @@ class BaseService(ABC):
             except Exception:
                 # Best-effort notify; ignore observer exceptions
                 pass
+
+    def as_dict(self):
+        """Display values, so a UI never reads the live service object."""
+        return {name: getattr(self, name) for name in self.DISPLAY_FIELDS}
 
     @abstractmethod
     def detect(self):

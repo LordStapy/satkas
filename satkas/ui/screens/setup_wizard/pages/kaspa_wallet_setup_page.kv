@@ -4,38 +4,42 @@
     MDBoxLayout:
         orientation: 'vertical'
         spacing: dp(10)
-        padding: dp(30)
+        padding: dp(16)
 
         # Title and description
         MDBoxLayout:
             orientation: 'vertical'
             size_hint_y: None
-            height: dp(70)
+            height: title.texture_size[1] + subtitle.texture_size[1] + dp(10)
             spacing: dp(10)
 
             MDLabel:
-                text: "Configure Kaspa Wallet"
+                id: title
+                text: "Kaspa Wallet"
                 font_style: "Headline"
-                size_hint_y: None
-                height: dp(40)
+                role: "small"
+                #size_hint_y: None
+                #height: dp(40)
                 halign: 'center'
 
             MDLabel:
-                text: "Choose your Kaspa wallet implementation and configure it for managing funds."
+                id: subtitle
+                text: "Choose your Kaspa wallet."
                 font_style: "Body"
-                size_hint_y: None
-                height: dp(30)
+                #size_hint_y: None
+                #height: dp(50)
                 halign: 'center'
                 theme_text_color: "Secondary"
 
         # Wallet type selection
         MDBoxLayout:
             orientation: 'vertical'
-            size_hint_y: None
-            height: dp(120)
+            size_hint: None, None
+            height:self.minimum_height
             spacing: dp(10)
+            padding: [0, 0, 0, dp(20)]
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.6
+            width: min(root.width * 0.9, dp(640))
 
             MDLabel:
                 text: "Wallet Type:"
@@ -50,7 +54,7 @@
                 spacing: dp(10)
 
                 MDButton:
-                    size_hint_x: 0.33
+                    size_hint_x: 0.5
                     md_bg_color: app.theme_cls.primaryColor if root.selected_wallet_type == "external" else app.theme_cls.surfaceColor
                     style: "filled" if root.selected_wallet_type == "external" else "outlined"
                     theme_text_color: "Custom"
@@ -61,7 +65,7 @@
                         text_color: app.theme_cls.onPrimaryColor if root.selected_wallet_type == "external" else app.theme_cls.onSurfaceColor
 
                 MDButton:
-                    size_hint_x: 0.33
+                    size_hint_x: 0.5
                     md_bg_color: app.theme_cls.primaryColor if root.selected_wallet_type == "go" else app.theme_cls.surfaceColor
                     style: "filled" if root.selected_wallet_type == "go" else "outlined"
                     theme_text_color: "Custom"
@@ -88,12 +92,14 @@
                 id: wallet_description
                 text: [wt['description'] for wt in root.wallet_types if wt['value'] == root.selected_wallet_type][0] if root.selected_wallet_type else ""
                 size_hint_y: None
-                height: dp(30)
+                height: dp(40)
                 theme_text_color: "Secondary"
 
         MDBoxLayout:
             orientation: 'vertical'
-            size_hint: 0.6, 1
+            size_hint: None, 1
+            width: min(root.width * 0.9, dp(640))
+            padding: 0
             pos_hint: {"center_x": 0.5}
 
             MDScrollView:
@@ -126,30 +132,31 @@
                         disabled: root.selected_wallet_type != "go"
 
                         MDTextField:
-                            text: root.binary_path
-                            write_tab: False
-                            multiline: False
-                            size_hint_y: None
-                            height: dp(56) if root.selected_wallet_type == "go" else 0
-                            theme_text_color: "Custom"
-                            text_color_normal: app.theme_cls.onSurfaceColor
-                            text_color_focus: app.theme_cls.onSurfaceColor
-                            on_text: root.on_binary_path_text(self.text)
-                            MDTextFieldHintText:
-                                text: "Wallet Binary Path"
-
-                        MDTextField:
-                            text: root.wallet_file_path
-                            write_tab: False
-                            multiline: False
+                            text: root.daemon_host
                             size_hint_y: None
                             height: dp(56)
+                            write_tab: False
+                            multiline: False
                             theme_text_color: "Custom"
                             text_color_normal: app.theme_cls.onSurfaceColor
                             text_color_focus: app.theme_cls.onSurfaceColor
-                            on_text: root.on_wallet_file_path_text(self.text)
+                            on_text: root.on_daemon_host_text(self.text)
                             MDTextFieldHintText:
-                                text: "Wallet File Path"
+                                text: "Daemon Host"
+
+                        MDTextField:
+                            text: root.daemon_port
+                            size_hint_y: None
+                            height: dp(56)
+                            write_tab: False
+                            multiline: False
+                            input_filter: 'int'
+                            theme_text_color: "Custom"
+                            text_color_normal: app.theme_cls.onSurfaceColor
+                            text_color_focus: app.theme_cls.onSurfaceColor
+                            on_text: root.on_daemon_port_text(self.text)
+                            MDTextFieldHintText:
+                                text: "Daemon Port"
 
                         MDTextField:
                             text: root.wallet_password
@@ -165,45 +172,18 @@
                             MDTextFieldHintText:
                                 text: "Wallet Password"
 
-                        MDBoxLayout:
-                            orientation: 'horizontal'
-                            spacing: dp(15)
-                            size_hint_y: None
-                            height: dp(56)
-
-                            MDTextField:
-                                text: root.daemon_host
-                                size_hint_x: 0.7
-                                write_tab: False
-                                multiline: False
-                                theme_text_color: "Custom"
-                                text_color_normal: app.theme_cls.onSurfaceColor
-                                text_color_focus: app.theme_cls.onSurfaceColor
-                                on_text: root.on_daemon_host_text(self.text)
-                                MDTextFieldHintText:
-                                    text: "Daemon Host"
-
-                            MDTextField:
-                                text: root.daemon_port
-                                size_hint_x: 0.3
-                                write_tab: False
-                                multiline: False
-                                input_filter: 'int'
-                                theme_text_color: "Custom"
-                                text_color_normal: app.theme_cls.onSurfaceColor
-                                text_color_focus: app.theme_cls.onSurfaceColor
-                                on_text: root.on_daemon_port_text(self.text)
-                                MDTextFieldHintText:
-                                    text: "Daemon Port"
-
-                        MDBoxLayout:
+                        #MDBoxLayout:
+                        #    size_hint: None, None
+                        #    height: dp(40) if root.selected_wallet_type == "go" else 0
+                        #    #size_hint_x: 0.6
+                        #    width: min(root.width * 0.9, dp(640))
+                        MDButton:
                             size_hint_y: None
                             height: dp(40) if root.selected_wallet_type == "go" else 0
-                            size_hint_x: 0.6
-                            MDButton:
-                                on_release: root.use_defaults()
-                                MDButtonText:
-                                    text: "Use Default Settings"
+                            disabled: root.selected_wallet_type != "go"
+                            on_release: root.use_defaults()
+                            MDButtonText:
+                                text: "Use Default"
 
                     # Rusty wallet config disabled: untested
                     # MDBoxLayout:
@@ -264,32 +244,32 @@
                     #                 text: "Use Default Settings"
 
             Widget:
-                size_hint_y: 1
 
         # Validation message
         MDBoxLayout:
-            size_hint_y: None
-            height: dp(30)
+            size_hint: None, None
+            height: validation_label.texture_size[1]
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.8
+            width: min(root.width * 0.9, dp(640))
 
             MDLabel:
                 id: validation_label
                 text: root.validation_message
                 halign: 'center'
-                theme_text_color: "Error" if "not found" in root.validation_message.lower() or "failed" in root.validation_message.lower() else "Primary"
+                theme_text_color: "Error" if root.validation_message and not root.is_configured and not root.is_validating else "Primary"
 
         # Navigation buttons
-        MDBoxLayout:
-            orientation: 'horizontal'
-            size_hint_y: None
+        MDRelativeLayout:
+            #orientation: 'horizontal'
+            size_hint: None, None
             height: dp(50)
             spacing: dp(20)
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.8
+            width: min(root.width * 0.9, dp(640))
 
             MDButton:
                 size_hint: 0.3, 1
+                pos_hint: {"x": 0}
                 on_release: root.go_back()
                 md_bg_color: app.theme_cls.surfaceColor
                 theme_text_color: "Custom"
@@ -299,12 +279,13 @@
                     text: "Back"
 
             # Spacer
-            Widget:
-                size_hint_x: 0.4
+            #Widget:
+            #    size_hint_x: 0.4
 
             # validate and continue button
             MDButton:
                 size_hint: 0.3, 1
+                pos_hint: {"right": 1}
                 on_release: root.validate_and_continue()
                 disabled: root.is_validating
                 md_bg_color: app.theme_cls.primaryColor

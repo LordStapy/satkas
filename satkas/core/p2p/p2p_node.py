@@ -11,11 +11,12 @@ from python_socks import ProxyConnectionError, ProxyError, ProxyTimeoutError
 from python_socks.async_.asyncio import Proxy
 
 from satkas.core.db.models import P2PNode
+from satkas.core.expose import expose
 from satkas.core.p2p.orderbook import SIDES, Orderbook
 from satkas.core.services.tor_service import TorService
 
 logger = logging.getLogger('p2p_node')
-logger.setLevel(logging.DEBUG)
+logger.setLevel(logging.DEBUG if os.getenv('DEBUG') else logging.INFO)
 
 _DEFAULT_SEED_NODES = "exlg6u3252bnzit7mgia3tpb2yctafmo3wbev72pwmxeqg7jiywsx2yd.onion:48888," \
                       "mgipaoe5skumwnaiep6upojid6pk5xqupya7jcen22uhgaje2yty7mqd.onion:48889," \
@@ -390,22 +391,26 @@ class Node:
             await self.send_message(transport, msg)
         self._peer_query_at = time.monotonic() + 3600
 
+    @expose('/taker_p2p/online_makers', mirror=True)
     def online_makers(self):
-        """Swap endpoints of servers still in server_list, skipping ignored."""
+        """{pubkey: swap endpoint} of servers still in server_list.
+
+        The endpoint is None for an ignored server or one that announced none,
+        so the keys are every online server and the values the usable makers.
+        """
         ignored = {
             row.pubkey
             for row in P2PNode.select().where(P2PNode.ignored == True)
         }
-        hosts = []
+        hosts = {}
         for pubkey, entry in self.server_list.items():
-            if not isinstance(entry, dict) or pubkey in ignored:
+            if not isinstance(entry, dict):
                 continue
             payload = entry.get('payload') or {}
             swap = None
-            if isinstance(payload, dict):
-                swap = payload.get('swap_endpoint') or payload.get('onion')
-            if swap:
-                hosts.append(swap)
+            if isinstance(payload, dict) and pubkey not in ignored:
+                swap = payload.get('swap_endpoint') or payload.get('onion') or None
+            hosts[pubkey] = swap
         return hosts
 
     async def reply_get_peers(self, transport):

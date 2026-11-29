@@ -16,6 +16,7 @@ from math import ceil, floor
 from aiohttp_socks import ProxyConnector
 
 from satkas.core.db.models import TakerWallet, Swap
+from satkas.core.expose import expose
 from satkas.core.blib.btx_size import BTC_FUNDING_VSIZE, BTC_SPEND_VSIZE
 from satkas.core.klib.ktx_mass import (
     estimate_funding_mass, estimate_spend_mass,
@@ -42,6 +43,9 @@ logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)-8s - %(name)-16s - %(message)s'
 )
+
+_RUN = dict(callbacks={'on_event': 'SwapEvent'}, objects={'interaction': 'SwapInteraction'},
+            cancel_if='can_cancel')
 
 
 class Taker(Counterparty):
@@ -87,7 +91,9 @@ class Taker(Counterparty):
         self.swap = None
         self.db_swap = None
         self._settlements_resumed = False
-        self.on_event = None  # UI may set this before the queued resume task runs
+        self.on_event = None
+        # Last event of the swap being resumed, read through `resuming`.
+        self._resume_snapshot = {}
         # Drain live rows as soon as the taker exists, but only when someone
         # is already running a loop: a sync caller (test, example, CLI import)
         # has nowhere to run this and resumes by awaiting run_resume itself.
@@ -907,6 +913,7 @@ class Taker(Counterparty):
     # Named run_* for now. The rename to the four plain names happens in one
     # mechanical step once regtest has signed these off.
 
+    @expose('/taker/run_kas2sat', **_RUN)
     async def run_kas2sat(self, kas_amount=None, sat_amount=None, base_rate=None,
                           p2p_price=None, on_event=None, interaction=None,
                           wait_confirmation=False):
@@ -917,6 +924,7 @@ class Taker(Counterparty):
             wait_confirmation=wait_confirmation,
         )
 
+    @expose('/taker/run_sat2kas', **_RUN)
     async def run_sat2kas(self, kas_amount=None, sat_amount=None, base_rate=None,
                           p2p_price=None, on_event=None, interaction=None,
                           wait_confirmation=False):
@@ -927,6 +935,7 @@ class Taker(Counterparty):
             wait_confirmation=wait_confirmation,
         )
 
+    @expose('/taker/run_btc2kas', **_RUN)
     async def run_btc2kas(self, kas_amount=None, sat_amount=None, base_rate=None,
                           p2p_price=None, on_event=None, interaction=None,
                           wait_confirmation=False):
@@ -937,6 +946,7 @@ class Taker(Counterparty):
             wait_confirmation=wait_confirmation,
         )
 
+    @expose('/taker/run_kas2btc', **_RUN)
     async def run_kas2btc(self, kas_amount=None, sat_amount=None, base_rate=None,
                           p2p_price=None, on_event=None, interaction=None,
                           wait_confirmation=False):
@@ -955,8 +965,15 @@ class Taker(Counterparty):
         """
         if interaction is None:
             interaction = self.interaction
-        if on_event is None:
-            on_event = self.on_event
+        listener = on_event if on_event is not None else self.on_event
+
+        # Only reported events reach a listener; the watch loops' internal
+        # probes emit without one. The settlement watcher keeps this closure,
+        # so a confirmation after run_resume returns is recorded too.
+        def on_event(event):
+            self._resume_snapshot = event.as_dict()
+            return listener(event) if listener is not None else None
+
         result = None
         for row, swap in await self.resume_live_swaps():
             self.db_swap, self.swap = row, swap
@@ -999,7 +1016,10 @@ class Taker(Counterparty):
         prev_wait = getattr(self, '_wait_confirmation', False)
         self._wait_confirmation = wait_confirmation
         if not self._settlements_resumed:
-            self.resume_pending_settlements(on_event=on_event)
+            # Leftover rows belong to earlier swaps; only the startup resume
+            # may report them, never a new swap's screen.
+            listener = on_event if asyncio.current_task() is self._resume_task else None
+            self.resume_pending_settlements(on_event=listener)
             self._settlements_resumed = True
         skipped = False
         try:
@@ -1068,6 +1088,12 @@ class Taker(Counterparty):
             await self._report_quietly(on_event, SwapStatus.FAILED, error=error)
         return True
 
+    @expose('/taker/internal_addresses', mirror=True)
+    def internal_addresses(self):
+        """The taker's own payout addresses, keyed by chain."""
+        return {'kas': self.address, 'btc': self.btc_address.to_string()}
+
+    @expose('/taker/can_cancel', mirror=True)
     def can_cancel(self):
         """Whether stopping the running swap now is still just a cancellation.
 
@@ -1084,6 +1110,30 @@ class Taker(Counterparty):
         if row is None:
             return True
         return row.status not in self.COMMITTED_STATUSES
+
+    @expose('/taker/resuming')
+    @property
+    def resuming(self):
+        """Latest startup-resume view. Always a dict; the flag is the 'resuming' key.
+
+        The other keys are the last SwapEvent.as_dict() reported by run_resume
+        (status, swap_type, amounts, countdown fields, error), including a
+        settlement that confirms after run_resume returns.
+        """
+        task = self._resume_task
+        view = dict(self._resume_snapshot)
+        view['resuming'] = task is not None and not task.done()
+        if task is not None and task.done() and not task.cancelled():
+            exc = task.exception()
+            if exc is not None and 'error' not in view:
+                view['error'] = str(exc)
+        return view
+
+    async def emit(self, on_event, event):
+        row = self.db_swap
+        if row is not None and event.swap_id is None:
+            event.swap_id, event.swap_type, event.swap_status = row.id, row.swap_type, row.status
+        return await super().emit(on_event, event)
 
     async def _report_quietly(self, on_event, status, **fields):
         """Emit on a path that is already unwinding, where a raise helps nobody."""
@@ -1350,21 +1400,11 @@ class Taker(Counterparty):
     # --- Orchestrator plumbing ---
 
     async def _quote(self, swap_type, kas_amount, p2p_price):
-        """One price for this swap, from the maker's offers.
-
-        query_price answers (price_or_offers, valid_until), and hands back the
-        whole book unless p2p_price pins an offer down, so picking from it is
-        the caller's job.
-        """
+        """One price for this swap, from the maker's offers."""
         quote = await self.query_price(swap_type, kas_amount=kas_amount, p2p_price=p2p_price)
-        if not quote:
+        if not quote['ok']:
             raise SwapRejected(f"Maker has no {swap_type} offer for {kas_amount} KAS")
-        price, _valid_until = quote
-        if isinstance(price, dict):
-            # Same choice query_price itself makes: best price for our side.
-            best = sorted(price, key=lambda k: price[k][0], reverse=(swap_type in ('kas2sat', 'kas2btc')))[0]
-            price = price[best][0]
-        return price
+        return quote['price']
 
     async def _resolve_quote(self, swap_type, kas_amount=None, sat_amount=None,
                              base_rate=None, p2p_price=None):
@@ -1662,6 +1702,7 @@ class Taker(Counterparty):
                 self.set_swap_status(self.db_swap, 'FUNDED', btc_txid=txid)
         return txid
 
+    @expose('/taker/pay_swap_invoice', callbacks={'on_event': 'SwapEvent'})
     async def _pay_invoice_resolved(self, on_event=None):
         """Pay the swap's invoice, and do not return until we know its fate.
 
@@ -1992,47 +2033,50 @@ class Taker(Counterparty):
         ]
         return True
 
+    @expose('/taker/set_maker')
+    def set_maker(self, endpoint):
+        self.maker_endpoint = endpoint or ''
+
+    @expose('/taker/set_payout')
+    def set_payout(self, kas_address, btc_address=None):
+        self.output_address = kas_address
+        if btc_address is not None:
+            self.btc_output_address = btc_address
+
+    @expose('/taker/query_price')
     async def query_price(self, swap_type, kas_amount=0, p2p_price=None, endpoint=None):
+        """{'ok': False}, or {'ok': True, 'price', 'valid_until'} plus either
+        'min_amount'/'max_amount' of the p2p_price offer or the whole 'offers' book.
+
+        'price' is the best offer for our side, among those fitting kas_amount.
+        """
         if endpoint is None:
             endpoint = self.maker_endpoint
         price_response = await self.ping_maker('price', {'swap_type': swap_type, 'p2p_price': p2p_price}, endpoint)
-        if not price_response['error']:
-            valid_until = price_response['payload']['valid_until']
-            if price_response['payload'].get('price'):
-                price = price_response['payload']['price']
-                res = price
-            elif price_response['payload'].get('offers'):
-                offers = price_response['payload']['offers']
-                # filter valid offers if a kas amount is provided
-                if kas_amount:
-                    offers = {k: v for k, v in offers.items() if v[1] <= kas_amount <= v[2]}
-                    # if no offers are left, return False
-                    if not offers:
-                        return False
-                # we don't trust the maker, so we sort the offers and select lowest price
-                # offer format is int_price: (float_price, min_amt, max_amt)
-                best_offer_key = sorted(offers,
-                                        key=lambda x: offers[x][0],
-                                        reverse=(swap_type in ('kas2sat', 'kas2btc'))
-                                        )[0]
-                best_offer = offers[best_offer_key]
-                price = best_offer[0]
-                if kas_amount and not (best_offer[1] <= kas_amount <= best_offer[2]):
-                    return False
-                if p2p_price is None:
-                    res = offers
-                else:
-                    res = price
-            else:
-                # we should not hit this -> (time passes) -> actually, we can hit this if the maker has no offers
-                return False
-            logger.debug(f"Maker price is {price}")
-        else:
+        if price_response['error']:
             logger.error(f"Error getting quote from maker: {price_response['error']}")
-            return False
+            return {'ok': False}
+        payload = price_response['payload']
+        result = {'ok': True, 'valid_until': payload['valid_until']}
+        if payload.get('price'):
+            result['price'], result['min_amount'], result['max_amount'] = payload['price']
+        elif offers := payload.get('offers'):
+            # offer format is int_price: (float_price, min_amt, max_amt)
+            if kas_amount:
+                offers = {k: v for k, v in offers.items() if v[1] <= kas_amount <= v[2]}
+                if not offers:
+                    return {'ok': False}
+            # we don't trust the maker, so we sort the offers ourselves
+            best = sorted(offers, key=lambda k: offers[k][0], reverse=(swap_type in ('kas2sat', 'kas2btc')))[0]
+            result['price'] = offers[best][0]
+            result['offers'] = offers
+        else:
+            # the maker has no offers
+            return {'ok': False}
+        logger.debug(f"Maker price is {result['price']}")
+        return result
 
-        return res, valid_until
-
+    @expose('/taker/query_quote')
     async def query_quote(self, swap_type, kas_amount=None, sat_amount=None, endpoint=None):
         if (kas_amount is None) == (sat_amount is None):
             return None

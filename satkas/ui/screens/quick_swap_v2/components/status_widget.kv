@@ -1,98 +1,144 @@
-
 <StatusWidget>:
     style: "outlined" if self.is_focused else "filled"
     theme_line_color: "Custom"
     line_color: app.theme_cls.primaryColor if self.is_focused else (0, 0, 0, 0)
     orientation: "vertical"
-    padding: dp(12)
+    padding: dp(8)
+    spacing: 0
     size_hint_y: None
     height: 0 if not self.is_visible else self.minimum_height
     opacity: 0 if not self.is_visible else 1
     md_bg_color: app.theme_cls.primaryContainerColor if self.is_focused else app.theme_cls.surfaceContainerHighColor
-    
-    # Info section: Status + Countdown
+
+    # Status on the top line. Countdown uses the leftover width, right-aligned,
+    # and wraps there. A final word sits between them.
     MDBoxLayout:
+        id: title_row
         orientation: "horizontal"
-        spacing: dp(12)
+        spacing: 0
         size_hint_y: None
-        height: dp(24)
-        
-        #MDBoxLayout:
-        #    orientation: "vertical"
-        #    size_hint_x: 0.6
-            
-        MDLabel:
-            text: "Status"
-            font_style: "Title"
-            role: "medium"
-            bold: True
-            #size_hint_y: None
-            #height: dp(20)
-            adaptive_size: True
-            pos_hint: {"center_y": 0.5}
-        
-        MDLabel:
-            id: status_info_label
-            text: root.status_text
-            font_style: "Body"
-            role: "large"
-            theme_text_color: "Secondary"
-            #size_hint_y: None
-            #height: dp(24)
-            adaptive_size: True
-            pos_hint: {"center_y": 0.5}
-            theme_text_color: "Custom"
-            text_color: app.theme_cls.primaryColor
+        height: max(dp(24), self.minimum_height)
+
+        # Title height only, pinned to the top line. The final word is
+        # centered in that height, so a shorter texture does not sit high.
+        MDBoxLayout:
+            orientation: "horizontal"
+            spacing: 0
+            size_hint: None, None
+            width: self.minimum_width
+            height: self.minimum_height
+            pos_hint: {"top": 1}
+
+            MDLabel:
+                text: "Status"
+                font_style: "Title"
+                role: "medium"
+                bold: True
+                adaptive_size: True
+                pos_hint: {"center_y": 0.5}
+
+            MDWidget:
+                size_hint: None, None
+                size: (dp(12), 0) if root.status_inline and root.status_text else (0, 0)
+
+            MDLabel:
+                id: status_info_label
+                text: root.status_text if root.status_inline else ""
+                font_style: "Body"
+                role: "medium"
+                adaptive_size: True
+                size_hint: None, None
+                size: (0, 0) if not root.status_inline or not root.status_text else self.texture_size
+                opacity: 0 if not root.status_inline or not root.status_text else 1
+                pos_hint: {"center_y": 0.5}
+                theme_text_color: "Custom"
+                text_color: app.theme_cls.primaryColor
 
         MDWidget:
-        
+            size_hint: None, None
+            size: (dp(12), 0) if root.countdown_text else (0, 0)
+
         MDLabel:
             text: root.countdown_text
             font_style: "Body"
             role: "medium"
-            #halign: "right"
-            #valign: "center"
-            #size_hint_x: 0.4
-            adaptive_size: True
-            pos_hint: {"center_y": 0.5}
+            size_hint_x: 1
+            size_hint_y: None
+            text_size: self.width, None
+            height: 0 if not root.countdown_text or self.width <= 0 else self.texture_size[1]
+            halign: "right"
+            valign: "top"
+            opacity: 0 if not root.countdown_text else 1
+            pos_hint: {"top": 1}
 
-        #MDWidget:
+    MDWidget:
+        size_hint_y: None
+        height: dp(4) if not root.status_inline and root.status_text else 0
 
-    # Settlement txid: full hash in .text, shorten is draw-only.
+    MDLabel:
+        id: status_info_below
+        text: root.status_text
+        font_style: "Body"
+        role: "medium"
+        size_hint_y: None
+        text_size: self.width, None
+        height: 0 if root.status_inline or not root.status_text or self.width <= 0 else self.texture_size[1]
+        opacity: 0 if root.status_inline or not root.status_text else 1
+        theme_text_color: "Custom"
+        text_color: app.theme_cls.primaryColor
+
+    MDWidget:
+        size_hint_y: None
+        height: dp(4) if root.txid else 0
+
+    # Unwrapped line width only. The holder stays 0x0 so this label
+    # does not add height or minimum width to the card.
+    MDWidget:
+        size_hint: None, None
+        size: 0, 0
+        MDLabel:
+            id: txid_probe
+            # Exact texture width still shortens (book peer slot). Two wide
+            # glyphs cover the rounding.
+            text: (root.txid + "WW") if root.txid else ""
+            font_style: "Body"
+            role: "medium"
+            adaptive_width: True
+            size_hint_y: None
+            height: 0
+            opacity: 0
+            disabled: True
+
+    # Full hash in .text. Shorten is draw-only; the copy button reads root.txid.
     MDBoxLayout:
         orientation: "horizontal"
         spacing: dp(8)
         size_hint: None, None
-        height: dp(48) if root.txid else 0
-        width: min(dp(8*64) + dp(56) + dp(48), root.width - dp(24)) if root.txid else 0
+        height: dp(32) if root.txid else 0
         opacity: 1 if root.txid else 0
-        disabled: not root.txid
-
-        MDLabel:
-            text: "Txid:"
-            font_style: "Title"
-            role: "medium"
-            bold: True
-            adaptive_size: True
-            pos_hint: {"center_y": 0.5}
+        width: 0 if not root.txid or root.width <= dp(16) else min(txid_probe.texture_size[0] + dp(8) + dp(40), root.width - dp(16))
 
         MDLabel:
             text: root.txid
             font_style: "Body"
             role: "medium"
-            size_hint_x: 1
+            size_hint_y: None
+            height: dp(24) if root.txid else 0
             shorten: True
             shorten_from: "center"
-            text_size: self.width, None
             pos_hint: {"center_y": 0.5}
             theme_text_color: "Secondary"
 
         MDIconButton:
             icon: "content-copy"
+            style: "standard"
+            size_hint: None, None
+            size: (dp(40), dp(40)) if root.txid else (0, 0)
             pos_hint: {"center_y": 0.5}
-            disabled: not bool(root.txid)
+            disabled: not root.txid
+            opacity: 1 if root.txid else 0
             on_release: root.screen.copy_to_clipboard(root.txid)
-    
+
     # Refund section (conditional - kas2sat + expired + funded)
     MDBoxLayout:
         orientation: "vertical"
@@ -101,11 +147,13 @@
         height: dp(90) if root.show_refund else 0
         opacity: 1 if root.show_refund else 0
         disabled: not root.show_refund
-        
+
+        # Children keep their own height inside a 0-height box and stack
+        # above it, over the payment buttons. Zero them too when hidden.
         MDDivider:
             size_hint_y: None
-            height: dp(1)
-        
+            height: dp(1) if root.show_refund else 0
+
         # Refund countdown or status
         MDLabel:
             text: root.refund_countdown_text if root.refund_countdown_text else "Refund available"
@@ -114,17 +162,16 @@
             theme_text_color: "Custom"
             text_color: (1, 0.6, 0, 1) if not root.refund_enabled else (0, 0.8, 0, 1)
             size_hint_y: None
-            height: dp(20)
-        
+            height: dp(20) if root.show_refund else 0
+
         # Refund button
         MDButton:
             style: "tonal"
             size_hint: 1, None
-            height: dp(48)
+            height: dp(48) if root.show_refund else 0
             disabled: not root.refund_enabled or root.refund_triggered
             on_release: root.trigger_refund()
             MDButtonIcon:
                 icon: "undo"
             MDButtonText:
                 text: "Refunding..." if root.refund_triggered else "Refund to Wallet"
-

@@ -5,84 +5,92 @@
     MDBoxLayout:
         orientation: 'vertical'
         spacing: dp(10)
-        padding: dp(30)
+        padding: dp(16)
 
         MDBoxLayout:
             orientation: 'vertical'
             size_hint_y: None
-            height: dp(70)
+            height: title.texture_size[1] + subtitle.texture_size[1] + dp(10)
             spacing: dp(10)
 
             MDLabel:
-                text: "Configure Bitcoin Monitor"
+                id: title
+                text: "Bitcoin Monitor"
                 font_style: "Headline"
-                size_hint_y: None
-                height: dp(40)
+                role: "small"
+                #size_hint_y: None
+                #height: dp(40)
                 halign: 'center'
 
             MDLabel:
+                id: subtitle
                 text: "Used to watch on-chain HTLC funding and spends."
+                font_style: "Body"
+                #size_hint_y: None
+                #height: dp(50)
+                halign: 'center'
+                theme_text_color: "Secondary"
+
+        #MDBoxLayout:
+        #    orientation: 'vertical'
+        #    spacing: dp(10)
+        #    size_hint: None, None
+        #    height: self.minimum_height
+        #    padding: [0, 0, 0, dp(20)]
+        #    pos_hint: {'center_x': 0.5}
+        #    width: min(root.width * 0.9, dp(640))
+
+        MDBoxLayout:
+            orientation: 'vertical'
+            size_hint: None, None
+            height: self.minimum_height
+            spacing: dp(10)
+            padding: [0, 0, 0, dp(20)]
+            pos_hint: {'center_x': 0.5}
+            width: min(root.width * 0.9, dp(640))
+
+            MDLabel:
+                text: "Monitor Type:"
                 font_style: "Body"
                 size_hint_y: None
                 height: dp(30)
-                halign: 'center'
+
+            MDBoxLayout:
+                orientation: 'horizontal'
+                size_hint_y: None
+                height: dp(30)
+                spacing: dp(10)
+
+                MDButton:
+                    size_hint_x: 0.5
+                    md_bg_color: app.theme_cls.primaryColor if root.selected_type == "bitcoind" else app.theme_cls.surfaceColor
+                    style: "filled" if root.selected_type == "bitcoind" else "outlined"
+                    on_release: root.on_type_selected("bitcoind")
+                    MDButtonText:
+                        text: "Bitcoind"
+                        text_color: app.theme_cls.onPrimaryColor if root.selected_type == "bitcoind" else app.theme_cls.onSurfaceColor
+
+                MDButton:
+                    size_hint_x: 0.5
+                    md_bg_color: app.theme_cls.primaryColor if root.selected_type == "mempool" else app.theme_cls.surfaceColor
+                    style: "filled" if root.selected_type == "mempool" else "outlined"
+                    on_release: root.on_type_selected("mempool")
+                    MDButtonText:
+                        text: "Mempool"
+                        text_color: app.theme_cls.onPrimaryColor if root.selected_type == "mempool" else app.theme_cls.onSurfaceColor
+
+            MDLabel:
+                text: [t['description'] for t in root.monitor_types if t['value'] == root.selected_type][0] if root.selected_type else ""
+                size_hint_y: None
+                height: dp(40)
                 theme_text_color: "Secondary"
 
         MDBoxLayout:
             orientation: 'vertical'
-            spacing: dp(10)
-            size_hint_y: None
-            height: self.minimum_height
-            padding: [0, 0, 0, dp(20)]
-
-            MDBoxLayout:
-                orientation: 'vertical'
-                size_hint_y: None
-                height: dp(120)
-                spacing: dp(10)
-                pos_hint: {'center_x': 0.5}
-                size_hint_x: 0.6
-
-                MDLabel:
-                    text: "Monitor Type:"
-                    font_style: "Body"
-                    size_hint_y: None
-                    height: dp(30)
-
-                MDBoxLayout:
-                    orientation: 'horizontal'
-                    size_hint_y: None
-                    height: dp(30)
-                    spacing: dp(10)
-
-                    MDButton:
-                        size_hint_x: 0.5
-                        md_bg_color: app.theme_cls.primaryColor if root.selected_type == "bitcoind" else app.theme_cls.surfaceColor
-                        style: "filled" if root.selected_type == "bitcoind" else "outlined"
-                        on_release: root.on_type_selected("bitcoind")
-                        MDButtonText:
-                            text: "Bitcoind"
-                            text_color: app.theme_cls.onPrimaryColor if root.selected_type == "bitcoind" else app.theme_cls.onSurfaceColor
-
-                    MDButton:
-                        size_hint_x: 0.5
-                        md_bg_color: app.theme_cls.primaryColor if root.selected_type == "mempool" else app.theme_cls.surfaceColor
-                        style: "filled" if root.selected_type == "mempool" else "outlined"
-                        on_release: root.on_type_selected("mempool")
-                        MDButtonText:
-                            text: "Mempool"
-                            text_color: app.theme_cls.onPrimaryColor if root.selected_type == "mempool" else app.theme_cls.onSurfaceColor
-
-                MDLabel:
-                    text: [t['description'] for t in root.monitor_types if t['value'] == root.selected_type][0] if root.selected_type else ""
-                    size_hint_y: None
-                    height: dp(40)
-                    theme_text_color: "Secondary"
-
-        MDBoxLayout:
-            orientation: 'vertical'
-            size_hint: 0.6, 1
+            size_hint: None, 1
             pos_hint: {"center_x": 0.5}
+            padding: 0
+            width: min(root.width * 0.9, dp(640))
 
             MDScrollView:
                 size_hint_x: 1
@@ -208,38 +216,40 @@
                                 text: "Min Confirmations"
 
             Widget:
-                size_hint_y: 1
 
         MDBoxLayout:
-            size_hint_y: None
-            height: dp(30)
+            size_hint: None, None
+            height: validation_label.texture_size[1]
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.8
+            width: min(root.width * 0.9, dp(640))
 
             MDLabel:
+                id: validation_label
                 text: root.validation_message
                 halign: 'center'
                 theme_text_color: "Error" if "not accessible" in root.validation_message.lower() or "failed" in root.validation_message.lower() else "Primary"
 
-        MDBoxLayout:
-            orientation: 'horizontal'
-            size_hint_y: None
+        MDRelativeLayout:
+            #orientation: 'horizontal'
+            size_hint: None, None
             height: dp(50)
             spacing: dp(20)
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.8
+            width: min(root.width * 0.9, dp(640))
 
             MDButton:
                 size_hint: 0.3, 1
+                pos_hint: {"x": 0}
                 on_release: root.go_back()
                 MDButtonText:
                     text: "Back"
 
-            Widget:
-                size_hint_x: 0.4
+            #Widget:
+            #    size_hint_x: 0.4
 
             MDButton:
                 size_hint: 0.3, 1
+                pos_hint: {"right": 1}
                 on_release: root.validate_and_complete()
                 disabled: root.is_validating
                 MDButtonText:

@@ -1,5 +1,4 @@
 
-import asyncio
 import os
 from functools import partial
 
@@ -17,8 +16,6 @@ from satkas.ui.screens.setup_wizard.pages import (
     BtcWalletSetupPage,
     PasswordSetupPage
 )
-from satkas.core.p2p.taker_p2p_node import TakerNode
-from satkas.core.swapper.taker import Taker
 from satkas.core.db.models import Setting
 
 
@@ -163,12 +160,8 @@ class SetupWizard(MDScreen):
         self.app.service_manager.enable_all_services()
 
         # we don't need some stuff if we are re-doing the Wizard after the app was already initialized
-        if not isinstance(self.app.taker, Taker):
-            print(f"Instantiating new taker in setup_wizard.complete_setup")
-            self.app.taker = self.app.taker(wallet_passwd='', service_manager=self.app.service_manager)
-            loop = asyncio.get_running_loop()
-            self.app.taker_p2p_node = TakerNode(loop, self.app.taker)
-            loop.create_task(self.app.taker_p2p_node.status_check(infinite_loop=True))
+        if self.app.taker is None:
+            self.app.runtime.start_taker()
         
             # Add screens to main screen
             self.manager.get_screen('main_screen').children[0].ids.screen_manager.add_widget(
@@ -182,6 +175,9 @@ class SetupWizard(MDScreen):
             )
             self.manager.get_screen('main_screen').children[0].ids.screen_manager.add_widget(
                 self.app.explore_screen
+            )
+            self.manager.get_screen('main_screen').children[0].ids.screen_manager.add_widget(
+                self.app.settings_screen
             )
 
         # switch to main screen

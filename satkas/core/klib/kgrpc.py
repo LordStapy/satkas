@@ -19,74 +19,76 @@ def serialize_rpc_request(base_req, command, payload=None):
     return base_req
 
 
-def run_grpc_command(rpc_requests, rpc_server=None, channel=None, timeout=None):
+async def run_grpc_command(rpc_requests, rpc_server=None, channel=None, timeout=None):
     if channel is None:
         if rpc_server is None:
             rpc_server = os.getenv('KAS_RPC_SERVER')
         if ':' not in rpc_server:
             # if port is no specified, defaults to mainnet
             rpc_server += ':16110'
-        channel = grpc.insecure_channel(
+        channel = grpc.aio.insecure_channel(
                 rpc_server,
                 options=[
                     ('grpc.max_send_message_length', -1),
                     ('grpc.max_receive_message_length', (1024**2)*64)
                 ]
         )
-    stub = RPCStub(channel)
-    if not isinstance(rpc_requests, list):
-        rpc_requests = [rpc_requests]
-    resp = stub.MessageStream((r for r in rpc_requests), timeout=timeout)
-    results = []
-    for r in resp:
-        results.append(json_format.MessageToDict(r))
-    channel.close()
-    return results
+    try:
+        stub = RPCStub(channel)
+        if not isinstance(rpc_requests, list):
+            rpc_requests = [rpc_requests]
+        resp = stub.MessageStream((r for r in rpc_requests), timeout=timeout)
+        results = []
+        async for r in resp:
+            results.append(json_format.MessageToDict(r))
+        return results
+    finally:
+        await channel.close()
 
 
-def base_request(method_name, payload=None, **kwargs):
+async def base_request(method_name, payload=None, **kwargs):
     base_req = KaspadRequest()
     req = getattr(base_req, f"{method_name}Request")
     serialized_req = serialize_rpc_request(base_req, req, payload)
-    results = run_grpc_command(serialized_req, **kwargs)
+    results = await run_grpc_command(serialized_req, **kwargs)
     return results[0][f"{method_name}Response"]
 
 
-def getUtxosByAddresses(addresses=None, **kwargs):
+async def getUtxosByAddresses(addresses=None, **kwargs):
     if isinstance(addresses, str):
         addresses = [addresses]
     payload = {'addresses': addresses}
-    return base_request('getUtxosByAddresses', payload, **kwargs)
+    return await base_request('getUtxosByAddresses', payload, **kwargs)
 
 
-def submitTransaction(rpc_tx, allow_orphan=True, **kwargs):
+async def submitTransaction(rpc_tx, allow_orphan=True, **kwargs):
     payload = {'transaction': rpc_tx, 'allowOrphan': allow_orphan}
-    return base_request('submitTransaction', payload, **kwargs)
+    return await base_request('submitTransaction', payload, **kwargs)
 
 
-def getBlockDagInfo(**kwargs):
-    return base_request('getBlockDagInfo', **kwargs)
+async def getBlockDagInfo(**kwargs):
+    return await base_request('getBlockDagInfo', **kwargs)
 
 
-def getFeeEstimate(**kwargs):
-    return base_request('getFeeEstimate', **kwargs)
+async def getFeeEstimate(**kwargs):
+    return await base_request('getFeeEstimate', **kwargs)
 
 
-def getUtxoReturnAddress(txid, daa, **kwargs):
+async def getUtxoReturnAddress(txid, daa, **kwargs):
     payload = {'txid': txid, 'accepting_block_daa_score': daa}
-    return base_request('GetUtxoReturnAddress', payload, **kwargs)
+    return await base_request('GetUtxoReturnAddress', payload, **kwargs)
 
 
-def getMempoolEntry(tx_id, include_orphan_pool=True, filter_transaction_pool=False, **kwargs):
+async def getMempoolEntry(tx_id, include_orphan_pool=True, filter_transaction_pool=False, **kwargs):
     payload = {
         'txId': tx_id,
         'includeOrphanPool': include_orphan_pool,
         'filterTransactionPool': filter_transaction_pool,
     }
-    return base_request('getMempoolEntry', payload, **kwargs)
+    return await base_request('getMempoolEntry', payload, **kwargs)
 
 
-def getVirtualChainFromBlock(
+async def getVirtualChainFromBlock(
     start_hash,
     include_accepted_transaction_ids=True,
     min_confirmation_count=0,
@@ -101,10 +103,10 @@ def getVirtualChainFromBlock(
         'includeAcceptedTransactionIds': include_accepted_transaction_ids,
         'minConfirmationCount': int(min_confirmation_count),
     }
-    return base_request('getVirtualChainFromBlock', payload, **kwargs)
+    return await base_request('getVirtualChainFromBlock', payload, **kwargs)
 
 
-def getVirtualChainFromBlockV2(
+async def getVirtualChainFromBlockV2(
     start_hash,
     data_verbosity_level='FULL',
     min_confirmation_count=0,
@@ -122,17 +124,22 @@ def getVirtualChainFromBlockV2(
         'dataVerbosityLevel': data_verbosity_level,
         'minConfirmationCount': int(min_confirmation_count),
     }
-    return base_request('getVirtualChainFromBlockV2', payload, **kwargs)
+    return await base_request('getVirtualChainFromBlockV2', payload, **kwargs)
 
 
-def getBlock(block_hash, include_transactions=True, **kwargs):
+async def getBlock(block_hash, include_transactions=True, **kwargs):
     payload = {
         'hash': block_hash,
         'includeTransactions': bool(include_transactions),
     }
-    return base_request('getBlock', payload, **kwargs)
+    return await base_request('getBlock', payload, **kwargs)
 
 
 if __name__ == '__main__':
-    print(getUtxosByAddresses('kaspa:qr2y4cg72p09fhpwfs3dxudwz5duxlx774ejwvwgvr9yf5p4a8edzdrt50e8q'))
-    print(getBlockDagInfo())
+    import asyncio
+
+    async def _main():
+        print(await getUtxosByAddresses('kaspa:qr2y4cg72p09fhpwfs3dxudwz5duxlx774ejwvwgvr9yf5p4a8edzdrt50e8q'))
+        print(await getBlockDagInfo())
+
+    asyncio.run(_main())

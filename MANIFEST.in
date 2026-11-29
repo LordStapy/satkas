@@ -8,6 +8,7 @@ include setup.py
 # UI assets (also listed via setup.py package_data)
 recursive-include satkas *.kv
 recursive-include satkas *.png
+recursive-include satkas *.ttf
 
 # Secrets and local artifacts
 exclude satkas/core/klib/wallet.proto
@@ -22,6 +23,7 @@ global-exclude *.egg-info
 global-exclude .DS_Store
 
 prune build
+prune buildozer
 prune dist
 prune venv
 prune .venv

@@ -5,6 +5,8 @@ import math
 import os
 import ssl
 import json
+import secrets
+import string
 import aiohttp
 import certifi
 from satkas.core.services.base_service import BaseService, PaymentStatus
@@ -29,6 +31,8 @@ class LNBitsService(BaseService):
         self.read_api_key = kwargs.get('read_api_key', os.getenv('LNBITS_READ_KEY', ''))
         self.admin_api_key = kwargs.get('admin_api_key', os.getenv('LNBITS_ADMIN_KEY', ''))
         self.wallet_id = kwargs.get('wallet_id', os.getenv('LNBITS_WALLET_ID', ''))
+        self.username = kwargs.get('username', os.getenv('LNBITS_USERNAME', ''))
+        self.password = kwargs.get('password', os.getenv('LNBITS_PASSWORD', ''))
         self.update_status_task = None
         self._probe_task = None
         self._node_pubkey = None
@@ -40,6 +44,20 @@ class LNBitsService(BaseService):
                 'fallback': self.fallback_base_url,
                 'type': str,
                 'env': 'LNBITS_ENDPOINT'
+            },
+            'username': {
+                'attr': 'username',
+                'default': None,
+                'fallback': None,
+                'type': str,
+                'env': 'LNBITS_USERNAME'
+            },
+            'password': {
+                'attr': 'password',
+                'default': None,
+                'fallback': None,
+                'type': str,
+                'env': 'LNBITS_PASSWORD'
             },
             'user_id': {
                 'attr': 'user_id',
@@ -156,6 +174,47 @@ class LNBitsService(BaseService):
         self.admin_api_key = res.get('adminkey', None)
         self.wallet_id = res.get('id', None)
         logger.info(f"[lnbits] Account created: {res}")
+
+    async def register_new_account(self, username=None, password=None, invitation_code='', password_repeat=None):
+        if username is None:
+            username = 'sk_' + ''.join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(8))
+        if password is None:
+            password = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(10))
+        if password_repeat is None:
+            password_repeat = password
+        headers = {'Content-type': 'application/json'}
+        payload = json.dumps({
+            'username': username,
+            'password': password,
+            'password_repeat': password_repeat,
+            'invitation_code': invitation_code,
+        })
+        res = await self.req('api/v1/auth/register', headers=headers, data=payload)
+        token = res.get('access_token') if isinstance(res, dict) else None
+        if not token:
+            logger.error(f"[lnbits] Registration did not return a token: {res}")
+            return res
+        wallets = await self.req(
+            'api/v1/wallets', 'GET',
+            headers={'Authorization': f'Bearer {token}'},
+        )
+        if not isinstance(wallets, list) or len(wallets) != 1:
+            logger.warning(f"[lnbits] Expected one wallet after registration, got: {wallets}")
+        if not isinstance(wallets, list) or not wallets:
+            return wallets
+        wallet = wallets[0]
+        read_key = wallet.get('inkey')
+        admin_key = wallet.get('adminkey')
+        if not read_key or not admin_key:
+            logger.error(f"[lnbits] Wallet is missing keys: {wallet}")
+            return wallet
+        self.username = username
+        self.password = password
+        self.read_api_key = read_key
+        self.admin_api_key = admin_key
+        self.wallet_id = wallet.get('id')
+        logger.info(f"[lnbits] Account registered: {wallet}")
+        return {'username': username, 'password': password}
 
     async def get_wallet(self):
         headers = {'X-Api-Key': self.read_api_key, 'Content-type': 'application/json'}
@@ -318,7 +377,6 @@ class LNBitsService(BaseService):
 
 
 async def main(cls):
-    # await cls.create_new_account()
     print(await cls.detect())
     print(await cls.get_wallet())
     invoice = await cls.create_invoice(100, '')

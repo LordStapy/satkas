@@ -4,11 +4,12 @@ Invoice Field Component - Smart invoice display/input
 import asyncio
 
 from kivy.animation import Animation
+from kivy.clock import Clock
 from kivy.properties import StringProperty, BooleanProperty, NumericProperty
 from kivy.metrics import dp
 from kivy.core.clipboard import Clipboard
 from kivymd.app import App
-from kivymd.uix.card import MDCard
+from satkas.ui.common import SurfaceCard
 from kivymd.uix.dialog import MDDialog, MDDialogHeadlineText, MDDialogContentContainer, MDDialogButtonContainer
 from kivymd.uix.textfield import MDTextField, MDTextFieldHintText
 from kivymd.uix.button import MDButton, MDButtonText, MDButtonIcon, MDIconButton
@@ -257,7 +258,11 @@ class InvoiceInputDialog(MDDialog):
             self.dismiss()
 
 
-class InvoiceField(AttentionPulseMixin, MDCard):
+# Longest status this card shows. Placement is based on this, not the live text.
+_STATUS_PROBE = "Invoice received from maker: 00000000 sats"
+
+
+class InvoiceField(AttentionPulseMixin, SurfaceCard):
     """Invoice display after start; generate/paste happen in the editor dialog."""
 
     invoice = StringProperty("")
@@ -270,7 +275,50 @@ class InvoiceField(AttentionPulseMixin, MDCard):
     is_invoice_validated = BooleanProperty(False)
     buttons_row_visible = BooleanProperty(False)
     is_generating = BooleanProperty(False)
+    # True when the longer status fits on the title row at this width.
+    status_inline = BooleanProperty(False)
     screen = None
+    _status_fit_ev = None
+    _status_probe = None
+
+    def on_kv_post(self, base_widget):
+        title = self.ids.get("title_label")
+        if title is None:
+            return
+        # Not added as a child: MDLabel measures text against its width,
+        # and a laid-out probe would stretch the card.
+        self._status_probe = MDLabel(
+            text=_STATUS_PROBE,
+            font_style="Body",
+            role="medium",
+            adaptive_width=True,
+            opacity=0,
+        )
+        title.bind(texture_size=self._schedule_status_fit)
+        self._status_probe.bind(texture_size=self._schedule_status_fit)
+        self._schedule_status_fit()
+
+    def on_width(self, instance, value):
+        self._schedule_status_fit()
+
+    def _schedule_status_fit(self, *args):
+        if self._status_fit_ev is not None:
+            self._status_fit_ev.cancel()
+        self._status_fit_ev = Clock.schedule_once(self._apply_status_fit, 0)
+
+    def _apply_status_fit(self, dt):
+        self._status_fit_ev = None
+        row = self.ids.get("title_row")
+        title = self.ids.get("title_label")
+        probe = self._status_probe
+        if row is None or title is None or probe is None or row.width <= 0:
+            return
+        title_w = title.texture_size[0]
+        probe_w = probe.texture_size[0]
+        if title_w <= 0 or probe_w <= 0:
+            return
+        needed = title_w + probe_w + dp(40) + dp(12) + dp(12)
+        self.status_inline = needed <= row.width
 
     def show(self):
         self.is_visible = True

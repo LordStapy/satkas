@@ -19,14 +19,12 @@ class KaspaWalletSetupPage(MDScreen):
     selected_wallet_type = StringProperty('external')
     wallet_types = ListProperty([
         {'name': 'External Wallet', 'value': 'external', 'description': 'Use an external Kaspa wallet application'},
-        {'name': 'Go Wallet (kaspawallet)', 'value': 'go', 'description': 'Use the official Go implementation'},
+        {'name': 'Go Wallet (kaspawallet)', 'value': 'go', 'description': 'Connect to a running Go kaspawallet daemon.'},
         # {'name': 'Rusty Kaspa Wallet', 'value': 'rusty', 'description': 'Use the Rust implementation - DO NOT USE THIS, IMPLEMENTATION IS INCOMPLETE AND UNTESTED'},
         {'name': 'Internal Kaspa Wallet', 'value': 'internal', 'description': 'Sign with a private key from env (INTERNAL_KASPA_PRIVKEY) — testnet'},
     ])
 
     # Configuration fields
-    binary_path = StringProperty('')
-    wallet_file_path = StringProperty('')
     wallet_name = StringProperty('')
     wallet_password = StringProperty('')
     daemon_host = StringProperty('')
@@ -78,23 +76,17 @@ class KaspaWalletSetupPage(MDScreen):
         """Load configuration for the selected wallet type."""
         if self.selected_wallet_type == 'external':
             # External wallet has no configuration
-            self.binary_path = ''
-            self.wallet_file_path = ''
             self.wallet_name = ''
             self.wallet_password = ''
             self.daemon_host = ''
             self.daemon_port = ''
         elif self.selected_wallet_type == 'internal':
             # Env-driven (INTERNAL_KASPA_PRIVKEY); clear go fields
-            self.binary_path = ''
-            self.wallet_file_path = ''
             self.wallet_name = ''
             self.wallet_password = ''
             self.daemon_host = ''
             self.daemon_port = ''
         elif self.selected_wallet_type == 'go':
-            self.binary_path = getattr(self.service, 'binary_path', '')
-            self.wallet_file_path = getattr(self.service, 'wallet_file_path', '')
             self.wallet_password = getattr(self.service, 'wallet_password', '')
             self.daemon_host = getattr(self.service, 'daemon_host', '')
             self.daemon_port = str(getattr(self.service, 'daemon_port', ''))
@@ -124,14 +116,6 @@ class KaspaWalletSetupPage(MDScreen):
             # Load its configuration
             self._load_wallet_config()
 
-    def on_binary_path_text(self, text):
-        """Called when binary path text changes."""
-        self.binary_path = text
-
-    def on_wallet_file_path_text(self, text):
-        """Called when wallet file path text changes."""
-        self.wallet_file_path = text
-
     def on_wallet_name_text(self, text):
         """Called when wallet name text changes."""
         self.wallet_name = text
@@ -151,8 +135,6 @@ class KaspaWalletSetupPage(MDScreen):
     def use_defaults(self):
         """Use default configuration for selected wallet type."""
         if self.selected_wallet_type == 'go':
-            self.binary_path = 'kaspawallet'
-            self.wallet_file_path = ''
             self.wallet_password = ''
             self.daemon_host = str(self.service.default_daemon_host)
             self.daemon_port = str(self.service.default_daemon_port)
@@ -176,10 +158,6 @@ class KaspaWalletSetupPage(MDScreen):
                 pass
 
             elif self.selected_wallet_type == 'go':
-                if hasattr(self.service, 'binary_path'):
-                    self.service.binary_path = self.binary_path
-                if hasattr(self.service, 'wallet_file_path'):
-                    self.service.wallet_file_path = self.wallet_file_path
                 if hasattr(self.service, 'wallet_password'):
                     self.service.wallet_password = self.wallet_password
                 if hasattr(self.service, 'daemon_host'):
@@ -201,6 +179,12 @@ class KaspaWalletSetupPage(MDScreen):
                 self.validation_message = f'{self.service.service_name} detected and ready!'
                 self.is_configured = True
                 # self.service.save_config()
+            elif self.selected_wallet_type == 'go':
+                self.validation_message = (
+                    f'{self.service.service_name} daemon did not answer at '
+                    f'{self.daemon_host}:{self.daemon_port}.'
+                )
+                self.is_configured = False
             else:
                 self.validation_message = f'{self.service.service_name} not found or not configured correctly.'
                 self.is_configured = False

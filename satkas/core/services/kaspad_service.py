@@ -127,7 +127,7 @@ class KaspadService(BaseService):
     async def get_dag_info(self, force_refresh: bool = False) -> dict:
         if not force_refresh and self._tip_cache_valid() and self._dag_info_cache is not None:
             return self._dag_info_cache
-        dag_info = getBlockDagInfo(rpc_server=self._rpc_server())
+        dag_info = await getBlockDagInfo(rpc_server=self._rpc_server())
         self._store_tip_cache(dag_info)
         return dag_info
 
@@ -145,7 +145,7 @@ class KaspadService(BaseService):
         addresses = [a for a in (addresses or []) if a]
         if not addresses:
             return []
-        res = getUtxosByAddresses(addresses, rpc_server=self._rpc_server())
+        res = await getUtxosByAddresses(addresses, rpc_server=self._rpc_server())
         entries = res.get('entries', []) or []
         if min_utxo_size is not None:
             entries = [
@@ -164,7 +164,7 @@ class KaspadService(BaseService):
         """Broadcast a signed Kaspa transaction. Returns txid or False."""
         if isinstance(rpc_transaction, dict) and not rpc_transaction.get('inputs'):
             raise RuntimeError('submit_transaction refused: transaction has no inputs')
-        out = submitTransaction(
+        out = await submitTransaction(
             rpc_transaction,
             allow_orphan=allow_orphan,
             rpc_server=self._rpc_server(),
@@ -177,7 +177,7 @@ class KaspadService(BaseService):
         err = out.get('error') or {}
         if weird_error in (err.get('message') or ''):
             await asyncio.sleep(3)
-            out = submitTransaction(
+            out = await submitTransaction(
                 rpc_transaction,
                 allow_orphan=allow_orphan,
                 rpc_server=self._rpc_server(),
@@ -198,7 +198,7 @@ class KaspadService(BaseService):
         if not start_hash:
             return False
         try:
-            res = getVirtualChainFromBlock(
+            res = await getVirtualChainFromBlock(
                 start_hash,
                 include_accepted_transaction_ids=True,
                 min_confirmation_count=min_confirmations,
@@ -232,7 +232,7 @@ class KaspadService(BaseService):
         if min_confirmations is None:
             min_confirmations = self.min_daa_confirmations
         try:
-            mempool = getMempoolEntry(txid, rpc_server=self._rpc_server())
+            mempool = await getMempoolEntry(txid, rpc_server=self._rpc_server())
             # Present in mempool → not yet accepted deeply enough.
             if mempool and not mempool.get('error'):
                 return False
@@ -391,8 +391,7 @@ class KaspadService(BaseService):
         batch = 0
         while True:
             try:
-                res = await asyncio.to_thread(
-                    getVirtualChainFromBlockV2,
+                res = await getVirtualChainFromBlockV2(
                     scan_at,
                     'FULL',
                     0,
@@ -505,7 +504,7 @@ class KaspadService(BaseService):
     async def estimate_send_fee(self, transaction_size):
         """transaction_size is mass in grams. Returns (fee_sompi, feerate_sompi_per_gram)."""
         try:
-            res = getFeeEstimate(rpc_server=self._rpc_server())
+            res = await getFeeEstimate(rpc_server=self._rpc_server())
         except Exception as e:
             logger.debug(f'getFeeEstimate failed: {e}')
             return 0, 0
@@ -517,7 +516,7 @@ class KaspadService(BaseService):
     async def detect(self):
         self._last_detect_error = None
         try:
-            res = getBlockDagInfo(rpc_server=f"{self.host}:{self.port}", timeout=10)
+            res = await getBlockDagInfo(rpc_server=f"{self.host}:{self.port}", timeout=10)
             self.is_detected = True
             self._store_tip_cache(res)
             tips = res.get('tipHashes') or []
@@ -574,7 +573,7 @@ class KaspadService(BaseService):
                             Setting.set_value(VCHAIN_CHECKPOINT_SETTING, start, 'str')
                     else:
                         try:
-                            v2 = getVirtualChainFromBlockV2(
+                            v2 = await getVirtualChainFromBlockV2(
                                 start,
                                 data_verbosity_level='NONE',
                                 min_confirmation_count=self.vchain_confirm_buffer,

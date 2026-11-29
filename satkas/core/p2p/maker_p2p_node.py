@@ -1,5 +1,6 @@
 
 import asyncio
+import os
 import time
 import json
 import logging
@@ -11,7 +12,7 @@ except ImportError:
 
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG)
+logger.setLevel(logging.DEBUG if os.getenv('DEBUG') else logging.INFO)
 
 
 class MakerNode(Node):

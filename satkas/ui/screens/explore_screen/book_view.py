@@ -1,11 +1,12 @@
 import asyncio
 import os
+from math import ceil
 
 from kivy.animation import Animation
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.lang import Builder
-from kivy.metrics import dp
+from kivy.metrics import dp, sp
 from kivy.properties import BooleanProperty, NumericProperty
 from kivy.uix.behaviors import ButtonBehavior
 # Imported so the kv rules resolve. Kivy registers these on import.
@@ -17,19 +18,24 @@ from kivymd.uix.widget import MDWidget
 from satkas.core.db.models import P2PNode, Setting
 
 
-# RobotoMono char is ~10dp.
-_CH = dp(10)
-_AMOUNT_MIN = _CH * 6 + dp(24) + _CH * 6
-_OUTER_MIN = _CH * 10
-# ####.## so the header and the digits share one edge. Alignment does the rest.
-_PRICE_W = _CH * 7
-# 12dp, a 24dp icon, 12dp. The slot stays when the icon is absent.
-_GAP = dp(48)
+# RobotoMono at Body/medium is ~9dp. But font scaling is not perfect and varies between devices.
+#_CH = dp(9)
+_CH = ceil(sp(14) * 1229 / 2048) # <- this should work better and adapt to various screens.
+# Ideally, we should always account for 1 extra char than what we actually need.
+_AMOUNT_GAP = dp(12)
+_AMOUNT_MIN = _CH * 6 + _AMOUNT_GAP + _CH * 6
+_OUTER_MIN = _CH * 9
+# ###.## so the header and the digits share one edge. Alignment does the rest.
+_PRICE_W = _CH * 6
+# 4dp, a 16sp icon, 4dp. The slot stays when the icon is absent.
+_ICON = sp(16)
+_GAP = dp(24)
 # Gap between the icon and the price. The elastic gaps sit around the amounts.
-_FIXED_GAP = dp(8)
+_FIXED_GAP = dp(4)
 _SPACER_MIN = dp(8)
-_ROW_PAD = dp(24)
-_ROW_H = dp(40)
+# 8dp on each side.
+_ROW_PAD = dp(8)
+_ROW_H = dp(32)
 _HEADER_H = dp(64)
 _DIV_H = dp(1)
 # Padding, gutter, fixed gap, price, elastic gap, amounts, elastic gap, peer slot.
@@ -98,7 +104,10 @@ def _cell(text, width=None, halign='left', text_color=None, shorten=False):
         size_hint_x=None if width is not None else 1,
         theme_font_name='Custom',
         font_name='RobotoMono',
+        font_style='Body',
+        role='medium',
         halign=halign,
+        valign='middle',
         theme_text_color='Custom',
         text_color=text_color,
         shorten=shorten,
@@ -128,17 +137,20 @@ class BookRow(ButtonBehavior, MDBoxLayout):
             self._md_bg_color = wash
             self.md_bg_color = wash
         theme = App.get_running_app().theme_cls
-        gutter = MDBoxLayout(size_hint_x=None, width=gutter_width, padding=(dp(12), 0))
+        gutter = MDBoxLayout(
+            size_hint_x=None, width=gutter_width, padding=((_GAP - _ICON) / 2, 0),
+        )
         if icon:
             gutter.add_widget(MDIcon(
                 icon=icon,
-                size_hint=(None, None),
-                size=(dp(24), dp(24)),
+                #size_hint=(None, None),
+                theme_font_size='Custom',
+                font_size=_ICON,
                 pos_hint={'center_y': 0.5},
             ))
         # Max stays on the left of min, on both columns.
         amounts = MDBoxLayout(
-            orientation='horizontal', size_hint_x=None, width=_AMOUNT_MIN, spacing=dp(24),
+            orientation='horizontal', size_hint_x=None, width=_AMOUNT_MIN, spacing=_AMOUNT_GAP,
         )
         amounts.add_widget(_cell(max_text, halign='right'))
         amounts.add_widget(_cell(

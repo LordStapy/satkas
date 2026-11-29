@@ -17,7 +17,7 @@ async def select_utxos(address, amount=0, fee=0, sm=None):
     if sm is not None:
         utxos = await sm.kaspad_service.get_utxos_by_addresses(address)
     else:
-        utxos = getUtxosByAddresses(address).get('entries', None)
+        utxos = (await getUtxosByAddresses(address)).get('entries', None)
     if not utxos:
         return [], 0
     selected_utxos = []

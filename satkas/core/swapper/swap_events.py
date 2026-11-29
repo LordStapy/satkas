@@ -57,6 +57,10 @@ class SwapEvent:
     invoice: Optional[str] = None
     txid: Optional[str] = None  # settlement (redeem/refund) broadcast id
     error: Optional[str] = None
+    # Taker's Swap row, absent before the row exists.
+    swap_id: Optional[int] = None
+    swap_type: Optional[str] = None
+    swap_status: Optional[str] = None
 
     def as_dict(self):
         """Unset fields are omitted, so a listener's get(key, default) still

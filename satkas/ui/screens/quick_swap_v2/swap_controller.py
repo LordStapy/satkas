@@ -42,6 +42,9 @@ class SwapController:
         self.lightning_invoice = ''
         self.is_active = False
         self.last_event = None
+        # A settlement watcher keeps the listener it was given, so events from
+        # a previous swap can arrive after the next one starts.
+        self._event_gen = 0
 
     def bind_screen(self, screen):
         """Attach the screen after construction, once KV has wired ids."""
@@ -76,6 +79,7 @@ class SwapController:
         self.lightning_invoice = ''
         self.last_event = None
         self.is_active = True
+        self._event_gen += 1
 
         run = getattr(self.taker, f"run_{direction}")
         self.task = asyncio.create_task(
@@ -83,7 +87,7 @@ class SwapController:
                 kas_amount=kas_amount,
                 sat_amount=sat_amount,
                 base_rate=rate,
-                on_event=self._forward(on_update),
+                on_event=self._forward(on_update, self._event_gen),
                 interaction=self.interaction,
             )
         )
@@ -95,9 +99,10 @@ class SwapController:
         if self.interaction is None:
             raise RuntimeError('SwapController has no screen-bound interaction')
         self.is_active = True
+        self._event_gen += 1
         self.task = asyncio.create_task(
             self.taker.run_resume(
-                on_event=self._forward(on_update),
+                on_event=self._forward(on_update, self._event_gen),
                 interaction=self.interaction,
             )
         )
@@ -147,25 +152,28 @@ class SwapController:
         if error is not None:
             logger.error(f"Swap orchestrator stopped: {error}", exc_info=error)
 
-    def _forward(self, callback):
+    def _forward(self, callback, generation):
         """Adapt swap events to the dict payload the screen consumes."""
         def forward(event):
+            if generation != self._event_gen:
+                return None
+            event = event.as_dict()
             self.last_event = event
-            if event.contract_address:
-                self.contract_address = event.contract_address
-            if event.btc_contract_address:
-                self.btc_contract_address = event.btc_contract_address
-            if event.invoice:
-                self.lightning_invoice = event.invoice
-            if event.kas_amount is not None:
-                self.kas_amount = event.kas_amount
-            if event.sat_amount is not None:
-                self.sat_amount = event.sat_amount
-            if self.kas_amount and event.funded is not None and event.funded >= self.kas_amount:
+            if event.get('contract_address'):
+                self.contract_address = event['contract_address']
+            if event.get('btc_contract_address'):
+                self.btc_contract_address = event['btc_contract_address']
+            if event.get('invoice'):
+                self.lightning_invoice = event['invoice']
+            if 'kas_amount' in event:
+                self.kas_amount = event['kas_amount']
+            if 'sat_amount' in event:
+                self.sat_amount = event['sat_amount']
+            if self.kas_amount and event.get('funded', -1) >= self.kas_amount:
                 self.contract_funded = True
-            if event.btc_funded:
+            if event.get('btc_funded'):
                 self.btc_contract_funded = True
-            return callback(event.as_dict())
+            return callback(event)
         return forward
 
     def reset(self):

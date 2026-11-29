@@ -20,7 +20,7 @@ from kivymd.uix.dialog import (
 from kivymd.uix.label import MDIcon, MDLabel
 from kivymd.uix.widget import MDWidget
 
-from satkas.ui.common.adaptive_card_grid import AdaptiveCardGrid  # used by the kv
+from satkas.ui.common import AdaptiveCardGrid  # used by the kv
 from satkas.ui.screens.explore_screen.book_view import BookView
 
 from satkas.core.db.models import P2PNode
@@ -42,14 +42,14 @@ def _dialog_chip(text, bg):
         md_bg_color=bg,
         pos_hint={'center_y': 0.5},
     )
-    chip.add_widget(MDLabel(text=text, adaptive_size=True))
+    chip.add_widget(MDLabel(text=text, adaptive_size=True, role='small'))
     return chip
 
 
 def _endpoint_row(subtitle, value, extra=''):
     # The onion shortens from the center once its width is known.
     row = MDBoxLayout(orientation='horizontal', size_hint_y=None, height=dp(24), spacing=dp(8))
-    row.add_widget(MDLabel(text=f'{subtitle}:', size_hint_x=None, width=dp(64)))
+    row.add_widget(MDLabel(text=f'{subtitle}:', adaptive_width=True)) #, size_hint_x=None, width=dp(64)))
     onion = MDLabel(text=value, shorten=True, shorten_from='center')
     onion.bind(width=lambda widget, width: setattr(widget, 'text_size', (width, None)))
     row.add_widget(onion)
@@ -212,10 +212,7 @@ class ExploreScreen(MDScreen):
         if self.ids.panels.current != 'Peers':
             return
         node = getattr(self.app, 'taker_p2p_node', None)
-        online = {
-            pubkey for pubkey, entry in node.server_list.items()
-            if isinstance(entry, dict)
-        } if node is not None else set()
+        online = set(node.online_makers()) if node is not None else set()
         cutoff = datetime.datetime.now() - datetime.timedelta(hours=24)
         rows = list(P2PNode.select().where(
             (P2PNode.role == 'server')
@@ -267,11 +264,21 @@ class ExploreScreen(MDScreen):
         card = MDBoxLayout(
             orientation='vertical',
             adaptive_height=True,
-            padding=(dp(12), dp(8)),
+            padding=(dp(8), dp(8)),
             spacing=dp(2),
             radius=[dp(12)],
             # The dialog is already the lightest surface, so the card sits darker.
             md_bg_color=self.app.theme_cls.surfaceContainerColor,
+        )
+        #head.add_widget(_dialog_chip(
+        #    f'Score {row.score}',
+        #    self.app.theme_cls.surfaceContainerHighestColor,
+        #))
+        card.add_widget(MDLabel(
+            text=f"[b]Score:[/b] {peer.score}",
+            markup=True,
+            adaptive_height=True,
+        )
         )
         swap = peer.swap_endpoint or ''
         p2p = peer.p2p_endpoint or ''
@@ -282,7 +289,8 @@ class ExploreScreen(MDScreen):
                 adaptive_height=True,
             ))
             if swap and p2p.startswith(f'{swap}:'):
-                card.add_widget(_endpoint_row('Swap', swap, f'p2p: {p2p[len(swap) + 1:]}'))
+                card.add_widget(_endpoint_row('Swap', swap))
+                card.add_widget(_endpoint_row('p2p', f'{p2p[len(swap) + 1:]}'))
             else:
                 if swap:
                     card.add_widget(_endpoint_row('Swap', swap))
@@ -297,7 +305,7 @@ class ExploreScreen(MDScreen):
         if self._peer_dialog is not None:
             self._peer_dialog.dismiss()
         node = getattr(self.app, 'taker_p2p_node', None)
-        online = isinstance(node.server_list.get(pubkey), dict) if node is not None else False
+        online = pubkey in node.online_makers() if node is not None else False
         head = MDBoxLayout(
             orientation='horizontal',
             adaptive_height=True,
@@ -315,10 +323,10 @@ class ExploreScreen(MDScreen):
             'Online' if online else 'Offline',
             (0.357, 0.839, 0.604, 0.28) if online else self.app.theme_cls.surfaceContainerHighestColor,
         ))
-        head.add_widget(_dialog_chip(
-            f'Score {row.score}',
-            self.app.theme_cls.surfaceContainerHighestColor,
-        ))
+        #head.add_widget(_dialog_chip(
+        #    f'Score {row.score}',
+        #    self.app.theme_cls.surfaceContainerHighestColor,
+        #))
         head.add_widget(MDWidget())
         star = MDIconButton(
             icon='star' if row.favourite else 'star-outline',
@@ -331,7 +339,11 @@ class ExploreScreen(MDScreen):
         )
         star.bind(on_release=lambda *_args, peer=row, button=star: self._toggle_favourite(peer, button))
         head.add_widget(star)
-        body = MDBoxLayout(orientation='vertical', adaptive_height=True, spacing=dp(12))
+        body = MDBoxLayout(
+            orientation='vertical', 
+            adaptive_height=True, 
+            spacing=dp(8),
+        )
         body.add_widget(head)
         info = self._generate_info_box(row)
         if info is not None:
@@ -360,6 +372,9 @@ class ExploreScreen(MDScreen):
             MDDialogButtonContainer(*buttons),
             auto_dismiss=True,
         )
+        self._peer_dialog.ids.container.children[0].height = dp(16)
+        self._peer_dialog.ids.container.children[-1].height = dp(8)
+        self._peer_dialog.ids.container.padding = [dp(12), 0, dp(12), 0]
         # KivyMD caps a dialog at 560dp and resets that on resize. Size from this screen.
         win = self.get_root_window()
         if win is not None:
@@ -369,7 +384,7 @@ class ExploreScreen(MDScreen):
             dialog = self._peer_dialog
             if dialog is None:
                 return
-            dialog.width = min(dp(960), self.width * 0.8)
+            dialog.width = min(dp(960), self.width * 0.95)
             win = self.get_root_window()
             if book is not None and win is not None:
                 # Everything in the dialog except the book. The book takes the rest of

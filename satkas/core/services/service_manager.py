@@ -2,6 +2,7 @@
 
 import asyncio
 from satkas.core.db.models import Setting
+from satkas.core.expose import expose
 from .tor_service import TorService
 from .kaspad_service import KaspadService
 from .kaspa_explorer_service import KaspaExplorerService
@@ -17,6 +18,12 @@ from .mempool_service import MempoolService
 from .bitcoind_wallet_service import BitcoindWalletService
 from .external_btc_wallet_service import ExternalBtcWalletService
 
+# Members a remote client may use on each service mount.
+_SERVICE = {'as_dict': 'mirror', 'update_status': 'async',
+            'register_observer': 'observer', 'unregister_observer': 'observer'}
+_WALLET = {**_SERVICE, 'get_new_address': 'async'}
+_LN = {**_SERVICE, 'create_invoice': 'async', 'decode_invoice': 'async',
+       'validate_invoice': 'async', 'pay_invoice': 'async'}
 
 class ServiceManager:
     """
@@ -56,6 +63,7 @@ class ServiceManager:
         self._observers = []
 
     # Observer management
+    @expose('/service_manager/register_observer', observer=True, callbacks={'callback': None})
     def register_observer(self, callback):
         if callback and callback not in self._observers:
             self._observers.append(callback)
@@ -75,6 +83,7 @@ class ServiceManager:
                 pass
 
     # Service properties
+    @expose('/service_manager/tor_service', members=_SERVICE)
     @property
     def tor_service(self):
         if self._tor_service is None:
@@ -82,6 +91,7 @@ class ServiceManager:
             self._notify_change(['tor_service'])
         return self._tor_service
 
+    @expose('/service_manager/kaspad_service', members=_SERVICE)
     @property
     def kaspad_service(self):
         if self._kaspad_service is None:
@@ -89,6 +99,7 @@ class ServiceManager:
             self._notify_change(['kaspad_service'])
         return self._kaspad_service
 
+    @expose('/service_manager/kaspa_wallet_service', members=_WALLET)
     @property
     def kaspa_wallet_service(self):
         if self._kaspa_wallet_service is None:
@@ -96,6 +107,7 @@ class ServiceManager:
             self._notify_change(['kaspa_wallet_service'])
         return self._kaspa_wallet_service
 
+    @expose('/service_manager/ln_wallet_service', members=_LN)
     @property
     def ln_wallet_service(self):
         if self._ln_wallet_service is None:
@@ -103,6 +115,7 @@ class ServiceManager:
             self._notify_change(['ln_wallet_service'])
         return self._ln_wallet_service
 
+    @expose('/service_manager/bitcoin_service', members=_SERVICE)
     @property
     def bitcoin_service(self):
         if self._bitcoin_service is None:
@@ -110,6 +123,7 @@ class ServiceManager:
             self._notify_change(['bitcoin_service'])
         return self._bitcoin_service
 
+    @expose('/service_manager/btc_wallet_service', members=_WALLET)
     @property
     def btc_wallet_service(self):
         if self._btc_wallet_service is None:
@@ -122,12 +136,20 @@ class ServiceManager:
     # For UI affordances only: choosing between a pay button and a QR code.
     # Never gate a spend on these - call the service and let it raise
     # ExternalWalletRequired, so the two can never disagree.
+    @expose('/service_manager/kas_wallet_is_external', mirror=True)
     def kas_wallet_is_external(self):
         return self._preferred_wallet == 'external'
 
+    @expose('/service_manager/ln_wallet_is_external', mirror=True)
     def ln_wallet_is_external(self):
         return self._preferred_ln_wallet == 'external'
 
+    @expose('/service_manager/preferred_ln_wallet')
+    @property
+    def preferred_ln_wallet(self):
+        return self._preferred_ln_wallet
+
+    @expose('/service_manager/btc_wallet_is_external', mirror=True)
     def btc_wallet_is_external(self):
         return self._preferred_btc_wallet == 'external'
 

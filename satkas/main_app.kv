@@ -1,16 +1,22 @@
 <LoadingScreen>:
-    MDFloatLayout:
+    MDBoxLayout:
+        orientation: "vertical"
         size_hint: 1, 1
+        spacing: dp(100)
+        pos_hint: {"center_x": 0.5, "center_y": 0.5}
+
+        MDWidget:
 
         MDLabel:
             text: "SATKAS"
-            font_style: "Title"
+            font_style: "Headline"
+            role: "large"
             halign: "center"
             theme_text_color: "Custom"
             text_color: app.theme_cls.primaryColor
             size_hint: None, None
-            size: 200, 50
-            pos_hint: {"center_x": 0.5, "center_y": 0.6}
+            size: dp(300), dp(50)
+            pos_hint: {"center_x": 0.5, "top": 0.8}
 
         MDLabel:
             text: "Initializing..."
@@ -18,8 +24,8 @@
             halign: "center"
             theme_text_color: "Secondary"
             size_hint: None, None
-            size: 150, 30
-            pos_hint: {"center_x": 0.5, "center_y": 0.45}
+            size: dp(300), dp(30)
+            pos_hint: {"center_x": 0.5, "center_y": 0.5}
 
         MDLinearProgressIndicator:
             id: progress_bar
@@ -27,7 +33,9 @@
             size_hint_x: 0.6
             size_hint_y: None
             height: 4
-            pos_hint: {"center_x": 0.5, "center_y": 0.35}
+            pos_hint: {"center_x": 0.5, "y": 0.2}
+        
+        MDWidget:
 
 
 <MainWidget>:
@@ -116,4 +124,11 @@
                         text: "Explore"
 
                 MDNavigationDrawerDivider:
+
+                MDNavigationDrawerItem:
+                    active_indicator_color: app.theme_cls.secondaryContainerColor
+                    inactive_indicator_color: app.theme_cls.secondaryContainerColor
+                    on_release: root.select_nav_screen("settings_screen")
+                    MDNavigationDrawerItemText:
+                        text: "Settings"
 

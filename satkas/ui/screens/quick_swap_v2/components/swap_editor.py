@@ -7,14 +7,15 @@ import time
 from kivy.animation import Animation
 from kivy.properties import StringProperty, NumericProperty, BooleanProperty, ObjectProperty
 from kivy.metrics import dp
-from kivymd.uix.card import MDCard
+from satkas.ui.common import SurfaceCard
 from kivymd.uix.boxlayout import MDBoxLayout
+# from kivymd.uix.chip import MDChip, MDChipLeadingIcon, MDChipText
 from kivymd.uix.label import MDLabel, MDIcon
 from kivymd.uix.textfield import MDTextField, MDTextFieldHintText
 from kivymd.uix.button import MDIconButton
 
 
-class SwapEditor(MDCard):
+class SwapEditor(SurfaceCard):
     """
     Editable swap amount selector with direction toggle.
     
@@ -73,10 +74,15 @@ class SwapEditor(MDCard):
             anchor_field=self._sync_quote_fade,
             sends_kas=self._sync_quote_fade,
         )
+        self.bind(is_fetching_rate=self._refresh_peer_message)
         self._sync_sends_kas(self, self.swap_direction)
 
     def _sync_sends_kas(self, instance, direction):
         self.sends_kas = direction in ("kas2sat", "kas2btc")
+
+    def _refresh_peer_message(self, *_args):
+        if self.screen is not None:
+            self.screen.ids.peer_selector.sync_status_message()
 
     def _sync_quote_fade(self, *args):
         """Fade the derived amount while a maker quote is in flight."""
@@ -159,6 +165,14 @@ class SwapEditor(MDCard):
             self.screen.restart_rate_refresh()
 
     def on_amount_input(self, field, text):
+        # Focusing an empty field clears the placeholder "0". That is not a keystroke.
+        if field.focus and not text:
+            if field == self.ids.send_input:
+                current = self.kas_amount if self.sends_kas else self.btc_amount
+            else:
+                current = self.btc_amount if self.sends_kas else self.kas_amount
+            if not current:
+                return
         try:
             # Validate and sanitize input
             amount = float(text) if text else 0.0
@@ -211,6 +225,13 @@ class SwapEditor(MDCard):
         if self.screen and (self.kas_amount > 0 or self.btc_amount > 0) and field.focus and not self.is_collapsed:
             self.is_fetching_rate = True  # Immediately mark as fetching
             self.screen.debounced_rate_refresh()
+        self._refresh_peer_message()
+
+    def set_focus(self, field_name):
+        if field_name == "send_input":
+            self.ids.send_input.focus = True
+        elif field_name == "receive_input":
+            self.ids.receive_input.focus = True
 
     def on_field_focus(self, field, focus):
         if not focus or not self.quote_failed:
@@ -439,7 +460,7 @@ class SwapEditor(MDCard):
         """Expand to editor view with animation."""
         self.is_editing = True
         # Mode selector row adds height when editing
-        anim = Animation(height=dp(264), duration=0.5)
+        anim = Animation(height=dp(224), duration=0.5)
         anim.start(self)
         self._sync_invoice_pulse()
     
@@ -500,7 +521,8 @@ class SwapEditor(MDCard):
         self.is_collapsed = False
         self.ids.editor_collapsed_icon.icon = "check-circle"
         self.ids.editor_collapsed_icon.text_color = (0, 0.8, 0, 1)
-        self.height = dp(264)
+        self.height = dp(224)
         self._sync_invoice_pulse()
+        self._refresh_peer_message()
 
 

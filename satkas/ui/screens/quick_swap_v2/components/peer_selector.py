@@ -2,13 +2,15 @@
 Peer Selector Component - Compact peer selection with status
 """
 
+import asyncio
 import os
+import time
 
 from kivy.animation import Animation
-from kivy.properties import StringProperty, BooleanProperty, ListProperty
+from kivy.properties import NumericProperty, StringProperty, BooleanProperty, ListProperty
 from kivy.metrics import dp
 from kivy.clock import Clock
-from kivymd.uix.card import MDCard
+from satkas.ui.common import SurfaceCard
 from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.menu import MDDropdownMenu
 from kivymd.uix.dialog import MDDialog, MDDialogHeadlineText, MDDialogContentContainer, MDDialogButtonContainer
@@ -49,7 +51,7 @@ def peer_label(endpoint):
     return _PEER_NICKNAMES.get(endpoint, endpoint)
 
 
-class PeerSelectorCard(MDCard):
+class PeerSelectorCard(SurfaceCard):
     """Compact peer selector with status indicator."""
     
     selected_peer = StringProperty("auto")  # Default to auto-select
@@ -58,7 +60,15 @@ class PeerSelectorCard(MDCard):
     peer_status = StringProperty("online")  # online, offline, checking
     peer_rate_info = StringProperty("Rate: ...")
     is_collapsed = BooleanProperty(False)
+    # Two rows: padding 8 + 40 + spacing 8 + 24 + padding 8.
+    open_height = NumericProperty(dp(88))
     is_checking = BooleanProperty(False)  # True when fetching rates
+    # ok / bad / busy. The row reads these; peer_status stays the coarse flag.
+    status_message = StringProperty("Offers available")
+    status_kind = StringProperty("ok")
+    # Full ring above 30s left, then the arc shrinks over the last 30s. Shown only for Quote ready.
+    ring_on = BooleanProperty(False)
+    ring_sweep = NumericProperty(360)
     
     # Display properties
     display_peer_name = StringProperty("")  # Nickname (or onion if unknown)
@@ -75,6 +85,7 @@ class PeerSelectorCard(MDCard):
         self.peer_menu = None
         self.info_dialog = None
         self.info_label = None
+        self._ring_task = None
         
         # Bind to update display name when peer changes
         self.bind(selected_peer=self.update_display_name)
@@ -143,6 +154,82 @@ class PeerSelectorCard(MDCard):
         elif editor is not None:
             self.peer_rate_info = self._format_rate_info(editor)
         # If neither rate_info nor editor provided, keep existing rate_info
+        self.sync_status_message()
+
+    def sync_status_message(self, *_args):
+        """Phrase and dot from the coarse flag, the quote request, and the held quote.
+
+        An offer refresh with a live quote stays Quote ready: that quote can
+        still start a swap. The dot changes once the quote request itself is in flight.
+        """
+        editor = self._editor()
+        live = self._quote_is_live(editor)
+        fetching = bool(editor is not None and editor.is_fetching_rate)
+        if self.peer_status == "offline":
+            kind, message = "bad", "No offers"
+        elif fetching and live:
+            kind, message = "busy", "Refreshing quote"
+        elif fetching:
+            kind, message = "busy", "Asking quote"
+        elif self.peer_status == "checking" and not live:
+            kind, message = "busy", "Refreshing offers"
+        elif live:
+            kind, message = "ok", "Quote ready"
+        else:
+            kind, message = "ok", "Offers available"
+        self.status_kind = kind
+        self.status_message = message
+        self._start_ring()
+
+    def _editor(self):
+        screen = self.screen
+        if screen is None or 'swap_editor' not in screen.ids:
+            return None
+        return screen.ids.swap_editor
+
+    def _start_ring(self):
+        task = self._ring_task
+        if task is not None and not task.done():
+            task.cancel()
+            self._ring_task = None
+        if self.status_message != "Quote ready":
+            self.ring_on = False
+            self.ring_sweep = 0
+            return
+        self._ring_task = asyncio.create_task(self._run_ring())
+
+    async def _run_ring(self):
+        """Full ring until 30s remain, then one step per second down to the deadline."""
+        try:
+            while True:
+                editor = self._editor()
+                remaining = None
+                if self._quote_is_live(editor):
+                    remaining = editor.last_quote['valid_until'] - time.time()
+                if self.status_message != "Quote ready" or not remaining or remaining <= 0:
+                    self.ring_on = False
+                    self.ring_sweep = 0
+                    return
+                self.ring_on = True
+                if remaining > 30:
+                    self.ring_sweep = 360
+                    await asyncio.sleep(remaining - 30)
+                else:
+                    self.ring_sweep = remaining / 30 * 360
+                    await asyncio.sleep(0.3)
+        except asyncio.CancelledError:
+            return
+
+    @staticmethod
+    def _quote_is_live(editor):
+        if editor is None:
+            return False
+        quote = editor.last_quote
+        return bool(
+            quote
+            and quote.get('swap_type') == editor.swap_direction
+            and (quote.get('valid_until') or 0) > time.time()
+        )
 
     @staticmethod
     def _format_rate_info(editor) -> str:
@@ -218,7 +305,7 @@ class PeerSelectorCard(MDCard):
         parent_width = parent_box.width
 
         # Step 2: Calculate widths of sibling widgets
-        # Layout: [Peer Label] [Button] [Spacer] [Status Icon] [Info Button]
+        # Layout: [Peer Label] [Button] [Spacer] [Info Button]
         siblings_width = 0
         spacer = self.ids.spacer
         for child in parent_box.children:
@@ -305,7 +392,7 @@ class PeerSelectorCard(MDCard):
         # Bind properties to update label in real-time
         self.bind(selected_peer=self._update_info_label)
         self.bind(actual_peer=self._update_info_label)
-        self.bind(peer_status=self._update_info_label)
+        self.bind(status_message=self._update_info_label)
         self.bind(peer_rate_info=self._update_info_label)
         
         self.info_dialog = MDDialog(
@@ -357,7 +444,7 @@ class PeerSelectorCard(MDCard):
         ]
         if endpoint and label != endpoint:
             lines.append(endpoint)
-        lines.append(f"Status: {self.peer_status}")
+        lines.append(f"Status: {self.status_message}")
         lines.append(self._format_both_rates_for_mode())
         return "\n".join(lines)
 
@@ -369,7 +456,7 @@ class PeerSelectorCard(MDCard):
         """Clear live binds whether closed by Close or outside tap."""
         self.unbind(selected_peer=self._update_info_label)
         self.unbind(actual_peer=self._update_info_label)
-        self.unbind(peer_status=self._update_info_label)
+        self.unbind(status_message=self._update_info_label)
         self.unbind(peer_rate_info=self._update_info_label)
         self.info_dialog = None
         self.info_label = None
@@ -388,6 +475,6 @@ class PeerSelectorCard(MDCard):
     def expand(self):
         """Expand peer selector with animation."""
         self.is_collapsed = False
-        anim = Animation(height=dp(60), opacity=1, duration=0.3)
+        anim = Animation(height=self.open_height, opacity=1, duration=0.3)
         anim.start(self)
 

@@ -1,5 +1,7 @@
 import asyncio
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+
+from satkas.core.expose import expose
 
 # Bid is kas2X, ask is X2kas. `both` merges the two rails into one price.
 _BIDS = {
@@ -24,6 +26,8 @@ class Offer:
     min_amount: int
     max_amount: int
 
+    as_dict = asdict
+
 
 @dataclass(frozen=True)
 class Level:
@@ -33,10 +37,19 @@ class Level:
     max_amount: int
     count: int
 
+    as_dict = asdict
 
+
+@expose('/taker_p2p/orderbook', replica=('replace_maker', 'drop_maker'))
 class Orderbook:
     def __init__(self):
         self._rows = {}
+
+    def dump(self):
+        return [offer.as_dict() for offer in self._rows.values()]
+
+    def load(self, rows):
+        self._rows = {(r['pubkey'], r['swap_type'], r['p2p_price']): Offer(**r) for r in rows}
 
     def replace_maker(self, pubkey, swap_endpoint, books):
         """Replace this maker's rows with one snapshot. Missing sides are cleared."""
@@ -71,7 +84,7 @@ class Orderbook:
     async def quote_level(self, swap_type, p2p_price, quote, timeout=10):
         """Yield (pubkey, (base_rate, min, max)) for makers that answer.
 
-        quote(endpoint) returns ((base_rate, min, max), valid_until) or False.
+        quote(endpoint) returns the Taker.query_price dict for p2p_price.
         A missing endpoint, a timeout, or a bad answer is skipped.
         """
         offers = [
@@ -82,14 +95,10 @@ class Orderbook:
         async def one(offer):
             try:
                 result = await asyncio.wait_for(quote(offer.swap_endpoint), timeout)
+                return offer.pubkey, (
+                    float(result['price']), int(result['min_amount']), int(result['max_amount']),
+                )
             except Exception:
-                return None
-            price = result[0] if isinstance(result, tuple) and result else None
-            if not isinstance(price, (tuple, list)) or len(price) < 3:
-                return None
-            try:
-                return offer.pubkey, (float(price[0]), int(price[1]), int(price[2]))
-            except (TypeError, ValueError):
                 return None
 
         tasks = [asyncio.create_task(one(offer)) for offer in offers]

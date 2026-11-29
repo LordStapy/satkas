@@ -1,0 +1,76 @@
+<SettingsSection>:
+    orientation: "vertical"
+    size_hint_y: None
+    height: self.minimum_height if self.shown else 0
+    opacity: 1 if self.shown else 0
+    disabled: not self.shown
+    spacing: dp(8)
+
+    MDLabel:
+        text: root.title
+        font_style: "Title"
+        role: "medium"
+        bold: True
+        adaptive_height: True
+
+    MDBoxLayout:
+        id: buttons
+        orientation: "vertical"
+        adaptive_height: True
+        spacing: dp(8)
+
+
+<SettingsRow>:
+    style: "filled"
+    theme_bg_color: "Custom"
+    md_bg_color: 0, 0, 0, 0
+    radius: dp(4), dp(4), dp(4), dp(4)
+    ripple_behavior: True
+    size_hint_y: None
+    height: self.minimum_height
+    padding: dp(12), dp(10)
+
+    MDLabel:
+        text: root.text
+        shorten: False
+        max_lines: 0
+        halign: "left"
+        valign: "top"
+        size_hint_y: None
+        text_size: self.width, None
+        height: self.texture_size[1]
+
+
+<SettingsScreen>:
+    MDCard:
+        style: "elevated"
+        radius: dp(6)
+        padding: dp(12)
+        size_hint: None, None
+        width: min(root.width, dp(640))
+        height: min(sections.height + dp(24), root.height)
+        pos_hint: {"center_x": 0.5, "top": 1}
+        md_bg_color: app.theme_cls.surfaceContainerHighColor
+        allow_hover: False
+
+
+        MDScrollView:
+            do_scroll_x: False
+            do_scroll_y: True
+            bar_width: dp(4)
+
+            MDBoxLayout:
+                id: sections
+                orientation: "vertical"
+                adaptive_height: True
+                size_hint_x: 1
+                padding: [dp(12), dp(12), dp(12), 0]
+                spacing: dp(12)
+
+                SettingsSection:
+                    id: satkas_keys
+                    title: "SatKas keys"
+
+                SettingsSection:
+                    id: lightning
+                    title: "Lightning"

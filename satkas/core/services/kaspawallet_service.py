@@ -7,12 +7,18 @@
 import asyncio
 import logging
 import re
+from contextlib import asynccontextmanager
 
+import grpc
+
+from satkas.core.klib import kaspawalletd_pb2
+from satkas.core.klib import kaspawalletd_pb2_grpc
 from satkas.core.services.base_service import BaseService
 from satkas.core.db.models import Setting
 
 
 logger = logging.getLogger('kaspawallet')
+logging.getLogger('grpc').setLevel(logging.WARNING)
 
 
 class KaspawalletService(BaseService):
@@ -21,6 +27,8 @@ class KaspawalletService(BaseService):
     default_path = 'kaspawallet'
     default_daemon_host = '127.0.0.1'
     default_daemon_port = 8082
+    # kaspawalletd amounts are sompi. 1 KAS = 1e8 sompi.
+    SOMPI_PER_KAS = 100_000_000
     # Banner text varies across versions; match txids by shape.
     TXID_RE = re.compile(r'\b[0-9a-f]{64}\b', re.IGNORECASE)
 
@@ -165,6 +173,14 @@ class KaspawalletService(BaseService):
         out, err = await p.communicate()
         return out, err
 
+    @asynccontextmanager
+    async def _grpc_channel(self):
+        channel = grpc.aio.insecure_channel(f'{self.daemon_host}:{self.daemon_port}')
+        try:
+            yield channel
+        finally:
+            await channel.close()
+
     def _optional_wallet_flags(self):
         """Omit -f/-p when empty so kaspawallet uses its default keys file."""
         args = []
@@ -191,12 +207,15 @@ class KaspawalletService(BaseService):
         # await asyncio.sleep(5)
 
     async def detect(self):
-        out, err = await self.run(self.binary_path, 'version')
-        out = out.decode().strip()
-        if 'kaspawallet version' in out:
-            self.is_detected = True
+        if self.internal_daemon and self.internal_daemon_task is None:
+            try:
+                out, _err = await self.run(self.binary_path, 'version')
+                detected = 'kaspawallet version' in out.decode()
+            except OSError:
+                detected = False
         else:
-            self.is_detected = False
+            detected = bool(await self.get_version())
+        self.is_detected = detected
         self._notify_change(['is_detected'])
         return self.is_detected
 
@@ -247,7 +266,7 @@ class KaspawalletService(BaseService):
             if run_once:
                 break
 
-    async def get_new_address(self):
+    async def binary_get_new_address(self):
         out, err = await self.run(
             self.binary_path, 'new-address',
             '-d', f"{self.daemon_host}:{self.daemon_port}",
@@ -261,7 +280,30 @@ class KaspawalletService(BaseService):
             logger.error(f"Error getting new address: {e}")
             return False
 
-    async def get_balance(self):
+    async def get_version(self):
+        try:
+            async with self._grpc_channel() as channel:
+                stub = kaspawalletd_pb2_grpc.kaspawalletdStub(channel)
+                response = await stub.GetVersion(
+                    kaspawalletd_pb2.GetVersionRequest(), timeout=2)
+            return response.version
+        except Exception as e:
+            logger.debug(f"GetVersion failed: {e}")
+            return False
+
+    async def get_new_address(self):
+        try:
+            async with self._grpc_channel() as channel:
+                stub = kaspawalletd_pb2_grpc.kaspawalletdStub(channel)
+                response = await stub.NewAddress(kaspawalletd_pb2.NewAddressRequest())
+            address = response.address
+            logger.debug(f"New address: {address}")
+            return address
+        except Exception as e:
+            logger.error(f"Error getting new address: {e}")
+            return False
+
+    async def binary_get_balance(self):
         out, err = await self.run(
             self.binary_path, 'balance',
             '-d', f"{self.daemon_host}:{self.daemon_port}",
@@ -283,7 +325,23 @@ class KaspawalletService(BaseService):
             balance = 0
         return balance
 
-    async def pay(self, destination, amount, sm=None):
+    async def get_balance(self):
+        try:
+            async with self._grpc_channel() as channel:
+                stub = kaspawalletd_pb2_grpc.kaspawalletdStub(channel)
+                response = await stub.GetBalance(kaspawalletd_pb2.GetBalanceRequest())
+        except grpc.aio.AioRpcError as e:
+            if e.code() == grpc.StatusCode.UNAVAILABLE:
+                self.is_enabled = False
+                self._notify_change(['is_enabled'])
+            return 0
+        except Exception:
+            return 0
+        if not response.available:
+            return 0
+        return f"{response.available / self.SOMPI_PER_KAS:.8f}"
+
+    async def binary_pay(self, destination, amount, sm=None):
         """Send KAS. Returns the transaction id, or None if none could be parsed.
 
         None is not proof that nothing was sent — callers must treat a missing
@@ -301,11 +359,11 @@ class KaspawalletService(BaseService):
         if 'Rejected transaction' in err and 'already spent by transaction' in err:
             logger.info('utxo spent: retrying in 3 seconds')
             await asyncio.sleep(3)
-            return await self.pay(destination, amount, sm=sm)
+            return await self.binary_pay(destination, amount, sm=sm)
         if 'Insufficient funds for send' in err:
             logger.info('Not enough funds: retrying in 5 seconds')
             await asyncio.sleep(5)
-            return await self.pay(destination, amount, sm=sm)
+            return await self.binary_pay(destination, amount, sm=sm)
         if err:
             logger.error(f"kaspawallet send: {err}")
         txids = self.TXID_RE.findall(out)
@@ -313,5 +371,39 @@ class KaspawalletService(BaseService):
             logger.error(f"kaspawallet send gave no transaction id: {out}")
             return None
         # Compound sends print one id per tx; the last pays the destination.
+        logger.info(f"kaspawallet sent {amount} KAS to {destination}: {txids[-1]}")
+        return txids[-1]
+
+    async def pay(self, destination, amount, sm=None):
+        """Send KAS. Returns the transaction id, or None if the daemon reported none.
+
+        None is not proof that nothing was sent — callers must treat a missing
+        txid as a payment without a receipt.
+        """
+        request = kaspawalletd_pb2.SendRequest(
+            toAddress=destination,
+            amount=int(round(float(amount) * self.SOMPI_PER_KAS)),
+            password=self.wallet_password or '',
+        )
+        try:
+            async with self._grpc_channel() as channel:
+                stub = kaspawalletd_pb2_grpc.kaspawalletdStub(channel)
+                response = await stub.Send(request, timeout=60)
+        except grpc.aio.AioRpcError as e:
+            detail = e.details() or ''
+            if 'Rejected transaction' in detail and 'already spent by transaction' in detail:
+                logger.info('utxo spent: retrying in 3 seconds')
+                await asyncio.sleep(3)
+                return await self.pay(destination, amount, sm=sm)
+            if 'Insufficient funds for send' in detail:
+                logger.info('Not enough funds: retrying in 5 seconds')
+                await asyncio.sleep(5)
+                return await self.pay(destination, amount, sm=sm)
+            logger.error(f"kaspawallet send: {detail}")
+            return None
+        txids = list(response.txIDs)
+        if not txids:
+            logger.error('kaspawallet send gave no transaction id')
+            return None
         logger.info(f"kaspawallet sent {amount} KAS to {destination}: {txids[-1]}")
         return txids[-1]

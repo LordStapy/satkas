@@ -8,7 +8,7 @@ from kivy.metrics import dp
 from kivy.properties import AliasProperty, BooleanProperty, StringProperty
 from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.button import MDButton, MDButtonText
-from kivymd.uix.card import MDCard
+from satkas.ui.common import SurfaceCard
 from kivymd.uix.dialog import (
     MDDialog,
     MDDialogButtonContainer,
@@ -22,7 +22,7 @@ from kivymd.uix.widget import MDWidget
 
 from satkas.core.db.models import Setting
 from satkas.core.klib.kaddress import decode_address
-from satkas.ui.media import BTC_ICON, KASPA_ICON
+from satkas.ui.screens.quick_swap_v2.components.attention_pulse import AttentionPulseMixin
 
 _KAS_CUSTOM = 'app.payout.kas_custom'
 _BTC_CUSTOM = 'app.payout.btc_custom'
@@ -132,8 +132,9 @@ class PayoutAddressDialog(MDDialog):
             MDLabel(text='I understand', adaptive_height=True),
             orientation='horizontal',
             spacing=dp(8),
-            size_hint_y=None,
-            height=dp(40),
+            #size_hint_y=None,
+            #height=dp(40),
+            adaptive_height=True,
         )
         self.internal_box = MDBoxLayout(
             self.warning_label,
@@ -213,11 +214,7 @@ class PayoutAddressDialog(MDDialog):
         self.text_field.text = addr
 
     def _use_internal(self):
-        taker = self.app.taker
-        if self.chain == 'kas':
-            addr = taker.address
-        else:
-            addr = taker.btc_address.to_string()
+        addr = self.app.taker.internal_addresses()[self.chain]
         self._internal_addr = addr
         self.source = 'internal'
         self.text_field.text = addr
@@ -268,7 +265,14 @@ class PayoutAddressDialog(MDDialog):
         self.dismiss()
 
 
-class PayoutAddressBar(MDCard):
+class PayoutAddressRow(AttentionPulseMixin, SurfaceCard):
+    def release_attention(self):
+        self.stop_attention_pulse()
+        self.style = "filled"
+        self.theme_line_color = "Primary"
+
+
+class PayoutAddressBar(SurfaceCard):
     """Grouped payout card: one Kaspa row, plus BTC when on-chain."""
 
     kas_address = StringProperty('')
@@ -277,8 +281,6 @@ class PayoutAddressBar(MDCard):
     btc_source = StringProperty('')
     kas_role = StringProperty(_ROLE_REFUND)
     btc_role = StringProperty(_ROLE_REDEEM)
-    kaspa_icon = StringProperty(KASPA_ICON)
-    btc_icon = StringProperty(BTC_ICON)
     show_btc = BooleanProperty(False)
     is_locked = BooleanProperty(False)
 
@@ -322,6 +324,31 @@ class PayoutAddressBar(MDCard):
         super().__init__(**kwargs)
         self.screen = None
         self._dialog = None
+
+    def on_kv_post(self, base_widget):
+        self.bind(
+            kas_address=self._sync_attention,
+            btc_address=self._sync_attention,
+            show_btc=self._sync_attention,
+            is_locked=self._sync_attention,
+        )
+        self._sync_attention()
+
+    def _sync_attention(self, *_args):
+        self._sync_row_attention(self.ids.kas_row, not self.is_locked and not self.kas_address)
+        self._sync_row_attention(
+            self.ids.btc_row,
+            self.show_btc and not self.is_locked and not self.btc_address,
+        )
+
+    @staticmethod
+    def _sync_row_attention(row, needed):
+        running = getattr(row, "_attention_anim", None) is not None
+        if needed:
+            if not running:
+                row.start_attention_pulse()
+        elif running:
+            row.release_attention()
 
     def sync_from_editor(self, editor):
         onchain = editor.swap_mode == 'onchain'

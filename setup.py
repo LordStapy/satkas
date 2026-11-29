@@ -45,7 +45,7 @@ def find_kv_files():
     # Walk through all directories and find .kv files
     for root, dirs, files in os.walk(base_dir):
         # Check if this directory contains .kv files
-        patterns = [f"*{Path(f).suffix}" for f in files if Path(f).suffix in {'.kv', '.png'}]
+        patterns = [f"*{Path(f).suffix}" for f in files if Path(f).suffix in {'.kv', '.png', 'ttf'}]
         if patterns:
             # Convert directory path to package name
             rel_path = Path(root).relative_to(Path('.'))

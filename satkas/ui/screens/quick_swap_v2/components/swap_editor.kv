@@ -1,12 +1,77 @@
 
+<KasChip@MDChip>:
+    type: "assist"
+    adaptive_size: False
+    size_hint: None, None
+    width: dp(100)
+    height: dp(40)
+    pos_hint: {"center_y": 0.5, "center_x": 0.5}
+    theme_bg_color: "Custom"
+    md_bg_color: 112/255, 199/255, 186/255, 0.15
+    on_kv_post:
+        self.height = dp(40); \
+        self.width = dp(100); \
+        self.bind(minimum_width=lambda *a: setattr(self, "width", dp(100)))
+
+    MDChipLeadingIcon:
+        icon: "\ue900"
+        theme_font_name: "Custom"
+        font_name: "KaspaIcon"
+        theme_font_size: "Custom"
+        font_size: sp(32)
+        theme_icon_color: "Custom"
+        icon_color: 112/255, 199/255, 186/255, 1
+        icon_color_disabled: 112/255, 199/255, 186/255, 1
+
+    MDChipText:
+        text: "KAS"
+        bold: True
+        theme_text_color: "Custom"
+        text_color: 112/255, 199/255, 186/255, 1
+        text_color_disabled: 112/255, 199/255, 186/255, 1
+
+
+<BtcChip@MDChip>:
+    unit: "BTC"
+    type: "assist"
+    adaptive_size: False
+    size_hint: None, None
+    width: dp(100)
+    height: dp(40)
+    pos_hint: {"center_y": 0.5}
+    theme_bg_color: "Custom"
+    md_bg_color: 1, 0.6, 0, 0.15
+    on_kv_post:
+        self.height = dp(40); \
+        self.width = dp(100); \
+        self.bind(minimum_width=lambda *a: setattr(self, "width", dp(100)))
+
+    MDChipLeadingIcon:
+        icon: "bitcoin"
+        theme_font_size: "Custom"
+        font_size: sp(32)
+        theme_icon_color: "Custom"
+        icon_color: 1, 0.6, 0, 1
+        icon_color_disabled: 1, 0.6, 0, 1
+
+    MDChipText:
+        text: root.unit
+        bold: True
+        theme_text_color: "Custom"
+        text_color: 1, 0.6, 0, 1
+        text_color_disabled: 1, 0.6, 0, 1
+
+
 <SwapEditor>:
     style: "elevated"
     #orientation: "vertical"
-    padding: dp(16) if self.is_editing else dp(10)
+    padding: dp(12) if self.is_editing else dp(10)
     spacing: 0
     size_hint_y: None
-    height: dp(264) if self.is_editing else dp(48)
+    height: dp(224) if self.is_editing else dp(48)
     md_bg_color: app.theme_cls.surfaceContainerHighColor
+    allow_hover: False
+
     
     # Editing Mode - Dual card layout
     MDBoxLayout:
@@ -21,7 +86,7 @@
         MDBoxLayout:
             orientation: "horizontal"
             size_hint_y: None
-            height: dp(36)
+            height: dp(40)
             spacing: dp(8)
 
             MDButton:
@@ -46,121 +111,153 @@
             size_hint_y: None
             height: dp(12)
 
-        # Send Amount Card
-        MDCard:
-            style: "filled"
+        MDRelativeLayout:
             size_hint_y: None
-            height: dp(64)
-            md_bg_color: (112/255, 199/255, 186/255, 0.15) if root.sends_kas else (1, 0.6, 0, 0.15)
-            
-            MDBoxLayout:
-                orientation: "horizontal"
-                spacing: dp(12)
-                padding: [dp(16), dp(8), dp(16), dp(8)]
+            height: dp(148) if root.is_editing else 0
+
+            # Send Amount Card
+            MDCard:
+                id: send_amount_card
+                style: "filled"
+                size_hint_y: None
+                height: dp(68)
+                pos_hint: {"top": 1}
+                #md_bg_color: (112/255, 199/255, 186/255, 0.15) if root.sends_kas else (1, 0.6, 0, 0.15)
+                on_release: root.set_focus("send_input")
                 
-                MDLabel:
-                    text: "You send"
-                    font_style: "Title"
-                    role: "medium"
-                    bold: True
-                    size_hint_x: 0.3
-                    pos_hint: {"center_y": 0.5}
+                MDBoxLayout:
+                    orientation: "horizontal"
+                    spacing: dp(12)
+                    padding: [dp(12), dp(12), dp(12), dp(8)]
+
+                    MDBoxLayout:
+                        orientation: "vertical"
+                        #size_hint_x: 1
+                        padding: 0
+                        spacing: dp(2)
+                    
+                        MDLabel:
+                            text: "Send"
+                            font_style: "Title"
+                            role: "medium"
+                            bold: True
+                            #size_hint_x: 0.3
+                            pos_hint: {"top": 1}
+                        
+                        MDTextField:
+                            id: send_input
+                            mode: "filled"
+                            text: root.send_amount_display if root.send_amount_display else ("" if self.focus else "0")
+                            input_filter: None if root.quote_failed else "float"
+                            font_style: "Headline"
+                            role: "small"
+                            size_hint_y: None
+                            height: dp(40)
+                            theme_bg_color: "Custom"
+                            background_color: 0, 0, 0, 0
+                            fill_color_normal: 0, 0, 0, 0
+                            fill_color_focus: 0, 0, 0, 0
+                            theme_line_color: "Custom"
+                            line_color_normal: 0, 0, 0, 0
+                            line_color_focus: 0, 0, 0, 0
+                            allow_hover: False
+                            -padding: 0, (self.height - self.line_height) / 2 if self.height else 0, dp(8), (self.height - self.line_height) / 2 if self.height else 0
+                            on_text: root.on_amount_input(self, self.text)
+                            on_focus: root.on_field_focus(self, self.focus)
+                            theme_text_color: "Custom"
+                            text_color_normal: (app.theme_cls.onSurfaceVariantColor[0], app.theme_cls.onSurfaceVariantColor[1], app.theme_cls.onSurfaceVariantColor[2], 0.4 if root.send_text_faded or self.text == "0" else 1)
+                            text_color_focus: (app.theme_cls.onSurfaceColor[0], app.theme_cls.onSurfaceColor[1], app.theme_cls.onSurfaceColor[2], 0.4 if root.send_text_faded else 1)
+                    
+                    MDRelativeLayout:
+                        size_hint: None, None
+                        size: dp(100), dp(40)
+                        pos_hint: {"center_y": 0.5}
+
+                        KasChip:
+                            opacity: 1 if root.sends_kas else 0
+                            disabled: not root.sends_kas
+
+                        BtcChip:
+                            opacity: 0 if root.sends_kas else 1
+                            disabled: root.sends_kas
+
+            # Receive Amount Card
+            MDCard:
+                id: receive_amount_card
+                style: "filled"
+                size_hint_y: None
+                height: dp(68)
+                pos_hint: {"y": 0}
+                #md_bg_color: (1, 0.6, 0, 0.15) if root.sends_kas else (112/255, 199/255, 186/255, 0.15)
+                on_release: root.set_focus("receive_input")
                 
-                MDTextField:
-                    id: send_input
-                    mode: "filled"
-                    text: root.send_amount_display
-                    input_filter: None if root.quote_failed else "float"
-                    font_style: "Title"
-                    role: "small"
-                    size_hint_x: 0.5
-                    size_hint_y: None
-                    height: dp(48)
-                    on_text: root.on_amount_input(self, self.text)
-                    on_focus: root.on_field_focus(self, self.focus)
-                    theme_text_color: "Custom"
-                    text_color_normal: (app.theme_cls.onSurfaceVariantColor[0], app.theme_cls.onSurfaceVariantColor[1], app.theme_cls.onSurfaceVariantColor[2], 0.4 if root.send_text_faded else 1)
-                    text_color_focus: (app.theme_cls.onSurfaceColor[0], app.theme_cls.onSurfaceColor[1], app.theme_cls.onSurfaceColor[2], 0.4 if root.send_text_faded else 1)
-                    MDTextFieldHintText:
-                        text: "Amount"
-                
-                MDLabel:
-                    text: "KAS" if root.sends_kas else "BTC"
-                    font_style: "Title"
-                    role: "medium"
-                    bold: True
-                    size_hint_x: 0.2
-                    halign: "center"
-                    pos_hint: {"center_y": 0.5}
-                    theme_text_color: "Custom"
-                    text_color: (112/255, 199/255, 186/255, 1) if root.sends_kas else (1, 0.6, 0, 1)
+                MDBoxLayout:
+                    orientation: "horizontal"
+                    spacing: dp(12)
+                    padding: [dp(12), dp(12), dp(12), dp(8)]
 
-        MDWidget:
-            size_hint_y: None
-            height: dp(4)
+                    MDBoxLayout:
+                        orientation: "vertical"
+                        size_hint_x: 1
+                        spacing: dp(2)
+                    
+                        MDLabel:
+                            text: "Receive"
+                            font_style: "Title"
+                            role: "medium"
+                            bold: True
+                            #size_hint_x: 0.3
+                            pos_hint: {"top": 1}
 
-        # Direction Switch Button
-        MDIconButton:
-            icon: "swap-vertical-bold"
-            style: "outlined"
-            pos_hint: {"center_x": 0.5}
-            size_hint: None, None
-            size: dp(48), dp(48)
-            on_release: root.switch_direction()
+                        MDTextField:
+                            id: receive_input
+                            mode: "filled"
+                            text: root.receive_amount_display if root.receive_amount_display else ("" if self.focus else "0")
+                            input_filter: None if root.quote_failed else "float"
+                            font_style: "Headline"
+                            role: "small"
+                            #size_hint_x: 0.5
+                            size_hint_y: None
+                            height: dp(40)
+                            theme_bg_color: "Custom"
+                            background_color: 0, 0, 0, 0
+                            fill_color_normal: 0, 0, 0, 0
+                            fill_color_focus: 0, 0, 0, 0
+                            theme_line_color: "Custom"
+                            line_color_normal: 0, 0, 0, 0
+                            line_color_focus: 0, 0, 0, 0
+                            allow_hover: False
+                            -padding: 0, (self.height - self.line_height) / 2 if self.height else 0, dp(8), (self.height - self.line_height) / 2 if self.height else 0
+                            on_text: root.on_amount_input(self, self.text)
+                            on_focus: root.on_field_focus(self, self.focus)
+                            theme_text_color: "Custom"
+                            text_color_normal: (app.theme_cls.onSurfaceVariantColor[0], app.theme_cls.onSurfaceVariantColor[1], app.theme_cls.onSurfaceVariantColor[2], 0.4 if root.receive_text_faded or self.text == "0" else 1)
+                            text_color_focus: (app.theme_cls.onSurfaceColor[0], app.theme_cls.onSurfaceColor[1], app.theme_cls.onSurfaceColor[2], 0.4 if root.receive_text_faded else 1)
 
-        MDWidget:
-            size_hint_y: None
-            height: dp(4)
+                    MDRelativeLayout:
+                        size_hint: None, None
+                        size: dp(100), dp(40)
+                        pos_hint: {"center_y": 0.5}
 
-        # Receive Amount Card
-        MDCard:
-            style: "filled"
-            size_hint_y: None
-            height: dp(64)
-            md_bg_color: (1, 0.6, 0, 0.15) if root.sends_kas else (112/255, 199/255, 186/255, 0.15)
-            
-            MDBoxLayout:
-                orientation: "horizontal"
-                spacing: dp(12)
-                padding: [dp(16), dp(8), dp(16), dp(8)]
-                
-                MDLabel:
-                    text: "You receive"
-                    font_style: "Title"
-                    role: "medium"
-                    bold: True
-                    size_hint_x: 0.3
-                    pos_hint: {"center_y": 0.5}
+                        BtcChip:
+                            opacity: 1 if root.sends_kas else 0
+                            disabled: not root.sends_kas
 
-                MDTextField:
-                    id: receive_input
-                    mode: "filled"
-                    text: root.receive_amount_display
-                    input_filter: None if root.quote_failed else "float"
-                    font_style: "Title"
-                    role: "small"
-                    size_hint_x: 0.5
-                    size_hint_y: None
-                    height: dp(48)
-                    on_text: root.on_amount_input(self, self.text)
-                    on_focus: root.on_field_focus(self, self.focus)
-                    theme_text_color: "Custom"
-                    text_color_normal: (app.theme_cls.onSurfaceVariantColor[0], app.theme_cls.onSurfaceVariantColor[1], app.theme_cls.onSurfaceVariantColor[2], 0.4 if root.receive_text_faded else 1)
-                    text_color_focus: (app.theme_cls.onSurfaceColor[0], app.theme_cls.onSurfaceColor[1], app.theme_cls.onSurfaceColor[2], 0.4 if root.receive_text_faded else 1)
-                    MDTextFieldHintText:
-                        text: "Amount"
-                
-                MDLabel:
-                    text: "BTC" if root.sends_kas else "KAS"
-                    font_style: "Title"
-                    role: "medium"
-                    bold: True
-                    size_hint_x: 0.2
-                    halign: "center"
-                    pos_hint: {"center_y": 0.5}
-                    theme_text_color: "Custom"
-                    text_color: (1, 0.6, 0, 1) if root.sends_kas else (112/255, 199/255, 186/255, 1)
+                        KasChip:
+                            opacity: 0 if root.sends_kas else 1
+                            disabled: root.sends_kas
 
+            MDIconButton:
+                icon: "swap-vertical-bold"
+                style: "outlined"
+                line_color: self.theme_cls.outlineColor
+                theme_bg_color: "Custom"
+                md_bg_color: self.theme_cls.surfaceContainerHighColor
+                elevation: 2
+                pos_hint: {"center_x": 0.5, "center_y": 0.5}
+                size_hint: None, None
+                size: dp(40), dp(40)
+                on_release: root.switch_direction()
     
     # Collapsed Mode - Single row summary
     MDBoxLayout:

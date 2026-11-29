@@ -4,27 +4,31 @@
     MDBoxLayout:
         orientation: 'vertical'
         spacing: dp(10)
-        padding: dp(30)
+        padding: dp(16)
 
         # Title and description
         MDBoxLayout:
             orientation: 'vertical'
             size_hint_y: None
-            height: dp(70)
+            #height: dp(100)
+            height: title.texture_size[1] + subtitle.texture_size[1] + dp(10)
             spacing: dp(10)
 
             MDLabel:
-                text: "Configure Kaspa Node"
+                id: title
+                text: "Kaspa Node"
                 font_style: "Headline"
-                size_hint_y: None
-                height: dp(40)
+                role: "small"
+                #size_hint_y: None
+                #height: dp(40)
                 halign: 'center'
 
             MDLabel:
-                text: "Connect to a Kaspa node or explorer to access the blockchain."
+                id: subtitle
+                text: "Connect to a Kaspa node or explorer."
                 font_style: "Body"
-                size_hint_y: None
-                height: dp(30)
+                #size_hint_y: None
+                #height: dp(50)
                 halign: 'center'
                 theme_text_color: "Secondary"
 
@@ -32,22 +36,22 @@
         MDBoxLayout:
             orientation: 'vertical'
             spacing: dp(10)
-            size_hint_y: None
+            size_hint: None, None
             height: self.minimum_height
             padding: [0, 0, 0, dp(20)]
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.6
+            width: min(root.width * 0.9, dp(640))
 
             MDLabel:
                 text: "Node Type:"
                 font_style: "Body"
                 size_hint_y: None
-                height: dp(30)
+                height: dp(25)
 
             MDBoxLayout:
                 orientation: 'horizontal'
                 size_hint_y: None
-                height: dp(30)
+                height: dp(40)
                 spacing: dp(10)
 
                 MDButton:
@@ -71,12 +75,14 @@
             MDLabel:
                 text: [t['description'] for t in root.monitor_types if t['value'] == root.selected_type][0] if root.selected_type else ""
                 size_hint_y: None
-                height: dp(40)
+                height: dp(30)
                 theme_text_color: "Secondary"
 
         MDBoxLayout:
             orientation: 'vertical'
-            size_hint: 0.6, 1
+            size_hint: None, 1
+            width: min(root.width * 0.9, dp(640))
+            padding: 0
             pos_hint: {"center_x": 0.5}
 
             MDScrollView:
@@ -108,7 +114,7 @@
                         MDTextField:
                             text: root.host
                             size_hint_y: None
-                            height: dp(56) if root.selected_type == "kaspad" else 0
+                            height: dp(56)
                             write_tab: False
                             multiline: False
                             theme_text_color: "Custom"
@@ -121,7 +127,7 @@
                         MDTextField:
                             text: root.port
                             size_hint_y: None
-                            height: dp(56) if root.selected_type == "kaspad" else 0
+                            height: dp(56)
                             write_tab: False
                             multiline: False
                             input_filter: 'int'
@@ -132,20 +138,21 @@
                             MDTextFieldHintText:
                                 text: "Kaspa Node Port"
 
-                        MDBoxLayout:
-                            size_hint_y: None
-                            height: dp(40) if root.selected_type == "kaspad" else 0
-                            spacing: dp(15)
+                        #MDBoxLayout:
+                        #    orientation: "vertical"
+                        #    size_hint_y: None
+                        #    height: dp(95) if root.selected_type == "kaspad" else 0
+                        #    spacing: dp(15)
 
-                            MDButton:
-                                on_press: root.use_defaults()
-                                MDButtonText:
-                                    text: "Use Default Settings (127.0.0.1:16110)"
+                        MDButton:
+                            on_press: root.use_defaults()
+                            MDButtonText:
+                                text: "Use Default"
 
-                            MDButton:
-                                on_press: root.show_fallback_dialog()
-                                MDButtonText:
-                                    text: "Use Hosted Node"
+                        #MDButton:
+                        #    on_press: root.show_fallback_dialog()
+                        #    MDButtonText:
+                        #        text: "Use Hosted Node"
 
                     MDBoxLayout:
                         orientation: 'vertical'
@@ -158,7 +165,7 @@
                         MDTextField:
                             text: root.base_url
                             size_hint_y: None
-                            height: dp(56) if root.selected_type == "explorer" else 0
+                            height: dp(56)
                             write_tab: False
                             multiline: False
                             theme_text_color: "Custom"
@@ -175,17 +182,16 @@
                             MDButton:
                                 on_press: root.use_defaults()
                                 MDButtonText:
-                                    text: "Use Default API (api.kaspa.org)"
+                                    text: "Use Default (api.kaspa.org)"
 
             Widget:
-                size_hint_y: 1
 
         # Validation message
         MDBoxLayout:
-            size_hint_y: None
-            height: dp(30)
+            size_hint: None, None
+            height: validation_label.texture_size[1]
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.8
+            width: min(root.width * 0.9, dp(640))
 
             MDLabel:
                 id: validation_label
@@ -194,17 +200,18 @@
                 theme_text_color: "Error" if ("not found" in root.validation_message.lower() or "failed" in root.validation_message.lower() or "not reachable" in root.validation_message.lower() or "capacity" in root.validation_message.lower()) else "Primary"
 
         # Navigation buttons
-        MDBoxLayout:
-            orientation: 'horizontal'
-            size_hint_y: None
+        MDRelativeLayout:
+            #orientation: 'horizontal'
+            size_hint: None, None
             height: dp(50)
             spacing: dp(20)
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.8
+            width: min(root.width * 0.9, dp(640))
 
             # Back button
             MDButton:
                 size_hint: 0.3, 1
+                pos_hint: {"x": 0}
                 on_press: root.go_back()
                 md_bg_color: app.theme_cls.surfaceColor
                 theme_text_color: "Custom"
@@ -214,12 +221,13 @@
                     text: "Back"
 
             # Spacer
-            Widget:
-                size_hint_x: 0.4
+            #Widget:
+            #    size_hint_x: 0.4
 
             # Validate and Continue button
             MDButton:
                 size_hint: 0.3, 1
+                pos_hint: {"right": 1}
                 on_press: root.validate_and_continue()
                 disabled: root.is_validating
                 md_bg_color: app.theme_cls.primaryColor

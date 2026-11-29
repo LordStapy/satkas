@@ -149,9 +149,9 @@ class InternalKaspaWalletService(BaseService):
         # Single-key wallet: no HD rotation
         return await self.get_address()
 
-    def _sum_utxo_balance_kas(self):
+    async def _sum_utxo_balance_kas(self):
         self._require_key()
-        entries = getUtxosByAddresses(self._address).get('entries', []) or []
+        entries = (await getUtxosByAddresses(self._address)).get('entries', []) or []
         total_sompi = sum(int(e['utxoEntry']['amount']) for e in entries)
         return total_sompi / 1e8
 
@@ -164,9 +164,7 @@ class InternalKaspaWalletService(BaseService):
                 )
             else:
                 # entries = getUtxosByAddresses(self._address).get('entries', []) or []
-                entries = await asyncio.to_thread(
-                    lambda: getUtxosByAddresses(self._address).get('entries', []) or []
-                )
+                entries = (await getUtxosByAddresses(self._address)).get('entries', []) or []
             total_sompi = sum(int(e['utxoEntry']['amount']) for e in entries)
             return total_sompi / 1e8
         except Exception as e:
@@ -203,7 +201,7 @@ class InternalKaspaWalletService(BaseService):
             if not tx_id:
                 raise RuntimeError('submit_transaction failed')
         else:
-            res = submitTransaction(rpc_tx)
+            res = await submitTransaction(rpc_tx)
             tx_id = res.get('transactionId')
             if tx_id is None:
                 raise RuntimeError(f"submitTransaction failed: {res}")

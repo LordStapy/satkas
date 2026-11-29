@@ -5,7 +5,7 @@ Payment Field Component - Unified payment actions for both swap directions
 from kivy.animation import Animation
 from kivy.properties import StringProperty, BooleanProperty
 from kivy.metrics import dp
-from kivymd.uix.card import MDCard
+from satkas.ui.common import SurfaceCard
 from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.label import MDLabel
 from kivymd.uix.widget import MDWidget
@@ -14,7 +14,11 @@ from kivymd.uix.button import MDButton, MDButtonIcon, MDButtonText
 from satkas.ui.screens.quick_swap_v2.components.attention_pulse import AttentionPulseMixin
 
 
-class PaymentField(AttentionPulseMixin, MDCard):
+# Beside the title. Anything else wraps on the row under it.
+_INLINE_INFO = frozenset({"Done!"})
+
+
+class PaymentField(AttentionPulseMixin, SurfaceCard):
     """
     Unified payment field for both swap directions.
 
@@ -31,12 +35,30 @@ class PaymentField(AttentionPulseMixin, MDCard):
 
     title_text = StringProperty("Payment")
     info_text = StringProperty("")
+    status_inline = BooleanProperty(False)
     internal_button_text = StringProperty("Pay with Wallet")
     external_button_text = StringProperty("Pay External")
     internal_button_icon = StringProperty("wallet")
 
     # Reference to parent screen
     screen = None
+
+    def on_info_text(self, instance, value):
+        self.status_inline = value in _INLINE_INFO
+
+    def on_kv_post(self, base_widget):
+        label = self.ids.get("payment_info_label")
+        if label is not None:
+            label.bind(text_color=self._mirror_info_color)
+
+    def _mirror_info_color(self, instance, color):
+        """Screen code colors payment_info_label. The wrapped row follows it."""
+        below = self.ids.get("payment_info_below")
+        if below is None or not color:
+            return
+        if tuple(below.text_color or ()) == tuple(color):
+            return
+        below.text_color = color
 
     def show(self):
         """Show payment field with animation."""

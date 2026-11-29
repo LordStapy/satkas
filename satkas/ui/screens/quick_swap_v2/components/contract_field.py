@@ -5,14 +5,18 @@ Contract Address Field Component - Address display with status and payment
 from kivy.animation import Animation
 from kivy.properties import StringProperty, BooleanProperty, NumericProperty
 from kivy.metrics import dp
-from kivymd.uix.card import MDCard
+from satkas.ui.common import SurfaceCard
 from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.label import MDLabel
 from kivymd.uix.widget import MDWidget
 from kivymd.uix.button import MDIconButton
 
 
-class ContractAddressField(MDCard):
+# Beside the title. Anything else wraps on the row under it.
+_INLINE_STATUS = frozenset({"Funded", "Funded!", "Confirmed!"})
+
+
+class ContractAddressField(SurfaceCard):
     """Contract address display with status and QR code."""
 
     # Full address only (or ""). Do not slice, wrap, or ellipsize these:
@@ -26,11 +30,29 @@ class ContractAddressField(MDCard):
     funded_amount = NumericProperty(0)
     is_confirmed = BooleanProperty(False)
     is_visible = BooleanProperty(False)
+    status_inline = BooleanProperty(False)
     
     # Reference to parent screen
     screen = None
     _copy_flash_anim = None
-    
+
+    def on_status_text(self, instance, value):
+        self.status_inline = value in _INLINE_STATUS
+
+    def on_kv_post(self, base_widget):
+        label = self.ids.get("contract_status_label")
+        if label is not None:
+            label.bind(text_color=self._mirror_status_color)
+
+    def _mirror_status_color(self, instance, color):
+        """Screen code colors contract_status_label. The wrapped row follows it."""
+        below = self.ids.get("contract_status_below")
+        if below is None or not color:
+            return
+        if tuple(below.text_color or ()) == tuple(color):
+            return
+        below.text_color = color
+
     def show(self):
         """Show contract field with animation."""
         self.is_visible = True

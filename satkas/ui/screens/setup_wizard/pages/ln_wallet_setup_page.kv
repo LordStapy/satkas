@@ -4,102 +4,111 @@
     MDBoxLayout:
         orientation: 'vertical'
         spacing: dp(10)
-        padding: dp(30)
+        padding: dp(16)
 
         # Title and description
         MDBoxLayout:
             orientation: 'vertical'
             size_hint_y: None
-            height: dp(70)
+            #height: dp(100)
+            height: title.texture_size[1] + subtitle.texture_size[1] + dp(10)
             spacing: dp(10)
 
             MDLabel:
-                text: "Configure Lightning Wallet"
+                id: title
+                text: "Lightning Wallet"
                 font_style: "Headline"
-                size_hint_y: None
-                height: dp(40)
+                role: "small"
+                #size_hint_y: None
+                #height: dp(40)
                 halign: 'center'
 
             MDLabel:
-                text: "Choose your Lightning Network wallet for fast, low-fee payments."
+                id: subtitle
+                text: "Send and receive LN payments."
+                font_style: "Body"
+                #size_hint_y: None
+                #height: dp(50)
+                halign: 'center'
+                theme_text_color: "Secondary"
+
+        #MDBoxLayout:
+        #    orientation: 'vertical'
+        #    spacing: dp(10)
+        #    size_hint: None, None
+        #    height: self.minimum_height
+        #    padding: [0, 0, 0, dp(20)]  # Add bottom padding for better scrolling
+        #    pos_hint: {'center_x': 0.5}
+        #    width: min(root.width * 0.9, dp(640))
+
+        # Wallet type selection
+        MDBoxLayout:
+            orientation: 'vertical'
+            size_hint: None, None
+            height: self.minimum_height
+            spacing: dp(10)
+            padding: [0, 0, 0, dp(20)]
+            pos_hint: {'center_x': 0.5}
+            width: min(root.width * 0.9, dp(640))
+
+            MDLabel:
+                text: "Wallet Type:"
                 font_style: "Body"
                 size_hint_y: None
+                height: dp(25)
+
+            MDBoxLayout:
+                orientation: 'horizontal'
+                size_hint_y: None
+                height: dp(40)
+                spacing: dp(10)
+
+                MDButton:
+                    size_hint_x: 0.33
+                    md_bg_color: app.theme_cls.primaryColor if root.selected_wallet_type == "external" else app.theme_cls.surfaceColor
+                    style: "filled" if root.selected_wallet_type == "external" else "outlined"
+                    theme_text_color: "Custom"
+                    on_release: root.on_wallet_type_selected("external")
+
+                    MDButtonText:
+                        text: "External"
+                        text_color: app.theme_cls.onPrimaryColor if root.selected_wallet_type == "external" else app.theme_cls.onSurfaceColor
+
+                MDButton:
+                    size_hint_x: 0.33
+                    md_bg_color: app.theme_cls.primaryColor if root.selected_wallet_type == "lnbits" else app.theme_cls.surfaceColor
+                    style: "filled" if root.selected_wallet_type == "lnbits" else "outlined"
+                    theme_text_color: "Custom"
+                    on_release: root.on_wallet_type_selected("lnbits")
+
+                    MDButtonText:
+                        text: "LNBits"
+                        text_color: app.theme_cls.onPrimaryColor if root.selected_wallet_type == "lnbits" else app.theme_cls.onSurfaceColor
+
+                MDButton:
+                    size_hint_x: 0.33
+                    md_bg_color: app.theme_cls.primaryColor if root.selected_wallet_type == "lncli" else app.theme_cls.surfaceColor
+                    style: "filled" if root.selected_wallet_type == "lncli" else "outlined"
+                    theme_text_color: "Custom"
+                    on_release: root.on_wallet_type_selected("lncli")
+
+                    MDButtonText:
+                        text: "LND"
+                        text_color: app.theme_cls.onPrimaryColor if root.selected_wallet_type == "lncli" else app.theme_cls.onSurfaceColor
+
+            # Description of selected wallet type
+            MDLabel:
+                id: wallet_description
+                text: [wt['description'] for wt in root.wallet_types if wt['value'] == root.selected_wallet_type][0] if root.selected_wallet_type else ""
+                size_hint_y: None
                 height: dp(30)
-                halign: 'center'
                 theme_text_color: "Secondary"
 
         MDBoxLayout:
             orientation: 'vertical'
-            spacing: dp(10)
-            size_hint_y: None
-            height: self.minimum_height
-            padding: [0, 0, 0, dp(20)]  # Add bottom padding for better scrolling
-
-            # Wallet type selection
-            MDBoxLayout:
-                orientation: 'vertical'
-                size_hint_y: None
-                height: dp(120)
-                spacing: dp(10)
-                pos_hint: {'center_x': 0.5}
-                size_hint_x: 0.6
-
-                MDLabel:
-                    text: "Wallet Type:"
-                    font_style: "Body"
-                    size_hint_y: None
-                    height: dp(30)
-
-                MDBoxLayout:
-                    orientation: 'horizontal'
-                    size_hint_y: None
-                    height: dp(30)
-                    spacing: dp(10)
-
-                    MDButton:
-                        size_hint_x: 0.33
-                        md_bg_color: app.theme_cls.primaryColor if root.selected_wallet_type == "external" else app.theme_cls.surfaceColor
-                        style: "filled" if root.selected_wallet_type == "external" else "outlined"
-                        theme_text_color: "Custom"
-                        on_release: root.on_wallet_type_selected("external")
-
-                        MDButtonText:
-                            text: "External"
-                            text_color: app.theme_cls.onPrimaryColor if root.selected_wallet_type == "external" else app.theme_cls.onSurfaceColor
-
-                    MDButton:
-                        size_hint_x: 0.33
-                        md_bg_color: app.theme_cls.primaryColor if root.selected_wallet_type == "lnbits" else app.theme_cls.surfaceColor
-                        style: "filled" if root.selected_wallet_type == "lnbits" else "outlined"
-                        theme_text_color: "Custom"
-                        on_release: root.on_wallet_type_selected("lnbits")
-
-                        MDButtonText:
-                            text: "LNBits"
-                            text_color: app.theme_cls.onPrimaryColor if root.selected_wallet_type == "lnbits" else app.theme_cls.onSurfaceColor
-
-                    MDButton:
-                        size_hint_x: 0.33
-                        md_bg_color: app.theme_cls.primaryColor if root.selected_wallet_type == "lncli" else app.theme_cls.surfaceColor
-                        style: "filled" if root.selected_wallet_type == "lncli" else "outlined"
-                        theme_text_color: "Custom"
-                        on_release: root.on_wallet_type_selected("lncli")
-
-                        MDButtonText:
-                            text: "LND"
-                            text_color: app.theme_cls.onPrimaryColor if root.selected_wallet_type == "lncli" else app.theme_cls.onSurfaceColor
-
-                # Description of selected wallet type
-                MDLabel:
-                    id: wallet_description
-                    text: [wt['description'] for wt in root.wallet_types if wt['value'] == root.selected_wallet_type][0] if root.selected_wallet_type else ""
-                    size_hint_y: None
-                    height: dp(30)
-                    theme_text_color: "Secondary"
-
-        MDBoxLayout:
-            orientation: 'vertical'
-            size_hint: 0.6, 1
+            size_hint: None, 1
+            width: min(root.width * 0.9, dp(640))
+            padding: 0
             pos_hint: {"center_x": 0.5}
 
             MDScrollView:
@@ -131,106 +140,71 @@
                         opacity: 1 if root.selected_wallet_type == "lnbits" else 0
                         disabled: root.selected_wallet_type != "lnbits"
 
-                        MDBoxLayout:
-                            size_hint_y: None
-                            height: dp(56) if root.selected_wallet_type == "lnbits" else 0
-                            spacing: dp(15)
-                            size_hint_x: 1
+                        #MDBoxLayout:
+                        #    size_hint_y: None
+                        #    height: dp(56) if root.selected_wallet_type == "lnbits" else 0
+                        #    spacing: dp(15)
+                        #    size_hint_x: 1
 
-                            MDTextField:
-                                id: base_url_field
-                                text: root.base_url
-                                write_tab: False
-                                multiline: False
-                                theme_text_color: "Custom"
-                                text_color_normal: app.theme_cls.onSurfaceColor
-                                text_color_focus: app.theme_cls.onSurfaceColor
-                                on_text: root.on_base_url_text(self.text)
-                                size_hint_x: 0.7
-                                MDTextFieldHintText:
-                                    text: "LNBits Server URL"
-
-                            MDButton:
-                                pos_hint: {"right": 1, "center_y": 0.5}
-                                size_hint_x: 0.3
-                                on_release: root.show_fallback_dialog()
-                                MDButtonText:
-                                    text: "Use Hosted LNBits"
-
-                        MDBoxLayout:
-                            id: lnbits_defaults_section
-                            size_hint_y: None
-                            height: dp(40) if root.selected_wallet_type == "lnbits" else 0
-                            size_hint_x: 0.6
-                            MDButton:
-                                id: lnbits_create_account_button
-                                pos_hint: {"center_x": 0.5}
-                                on_press: root.lnbits_create_account()
-                                disabled: root.lnbits_create_disabled
-                                MDButtonText:
-                                    text: "Create Account"
+                        MDButton:
+                            #pos_hint: {"right": 1, "center_y": 0.5}
+                            #size_hint_x: 0.3
+                            disabled: root.read_api_key and root.admin_api_key
+                            on_release: root.show_fallback_dialog()
+                            MDButtonText:
+                                text: "Use Hosted LNBits"
 
                         MDTextField:
-                            id: user_id_field
-                            text: root.user_id
+                            id: base_url_field
+                            text: root.base_url
                             write_tab: False
                             multiline: False
                             theme_text_color: "Custom"
                             text_color_normal: app.theme_cls.onSurfaceColor
                             text_color_focus: app.theme_cls.onSurfaceColor
-                            on_text: root.on_user_id_text(self.text)
-                            size_hint_x: 1
-                            size_hint_y: None
-                            height: dp(56) if root.selected_wallet_type == "lnbits" else 0
+                            on_text: root.on_base_url_text(self.text)
+                            #size_hint_x: 0.7
                             MDTextFieldHintText:
-                                text: "User ID"
+                                text: "LNBits Server URL"
 
-                        MDBoxLayout:
-                            orientation: 'horizontal'
-                            spacing: dp(15)
-                            size_hint_y: None
-                            height: dp(56) if root.selected_wallet_type == "lnbits" else 0
+                        #MDBoxLayout:
+                        #    id: lnbits_defaults_section
+                        #    size_hint_y: None
+                        #    height: dp(40) if root.selected_wallet_type == "lnbits" else 0
+                        #    spacing: dp(12)
+                        #    #size_hint_x: 0.6
 
-                            MDTextField:
-                                id: read_api_key_field
-                                text: root.read_api_key
-                                size_hint_x: 0.5
-                                write_tab: False
-                                multiline: False
-                                theme_text_color: "Custom"
-                                text_color_normal: app.theme_cls.onSurfaceColor
-                                text_color_focus: app.theme_cls.onSurfaceColor
-                                on_text: root.on_read_api_key_text(self.text)
-                                MDTextFieldHintText:
-                                    text: "Read API Key"
-
-                            MDTextField:
-                                id: admin_api_key_field
-                                text: root.admin_api_key
-                                size_hint_x: 0.5
-                                write_tab: False
-                                multiline: False
-                                theme_text_color: "Custom"
-                                text_color_normal: app.theme_cls.onSurfaceColor
-                                text_color_focus: app.theme_cls.onSurfaceColor
-                                on_text: root.on_admin_api_key_text(self.text)
-                                MDTextFieldHintText:
-                                    text: "Admin API Key"
+                        #MDBoxLayout:
+                        #    orientation: 'horizontal'
+                        #    spacing: dp(15)
+                        #    size_hint_y: None
+                        #    height: dp(56) if root.selected_wallet_type == "lnbits" else 0
 
                         MDTextField:
-                            id: wallet_id_field
-                            text: root.wallet_id
+                            id: read_api_key_field
+                            text: root.read_api_key
+                            #size_hint_x: 0.5
                             write_tab: False
                             multiline: False
                             theme_text_color: "Custom"
                             text_color_normal: app.theme_cls.onSurfaceColor
                             text_color_focus: app.theme_cls.onSurfaceColor
-                            on_text: root.on_wallet_id_text(self.text)
-                            size_hint_x: 1
-                            size_hint_y: None
-                            height: dp(56) if root.selected_wallet_type == "lnbits" else 0
+                            on_text: root.on_read_api_key_text(self.text)
                             MDTextFieldHintText:
-                                text: "Wallet ID"
+                                text: "Read API Key"
+
+                        MDTextField:
+                            id: admin_api_key_field
+                            text: root.admin_api_key
+                            #size_hint_x: 0.5
+                            write_tab: False
+                            multiline: False
+                            theme_text_color: "Custom"
+                            text_color_normal: app.theme_cls.onSurfaceColor
+                            text_color_focus: app.theme_cls.onSurfaceColor
+                            on_text: root.on_admin_api_key_text(self.text)
+                            MDTextFieldHintText:
+                                text: "Admin API Key"
 
                     MDBoxLayout:
                         orientation: 'vertical'
@@ -251,7 +225,7 @@
                             on_text: root.on_lncli_bin_text(self.text)
                             size_hint_x: 1
                             size_hint_y: None
-                            height: dp(56) if root.selected_wallet_type == "lncli" else 0
+                            height: dp(56)
                             MDTextFieldHintText:
                                 text: "lncli Binary Path"
 
@@ -266,7 +240,7 @@
                             on_text: root.on_rpc_server_text(self.text)
                             size_hint_x: 1
                             size_hint_y: None
-                            height: dp(56) if root.selected_wallet_type == "lncli" else 0
+                            height: dp(56)
                             MDTextFieldHintText:
                                 text: "LND RPC Server"
 
@@ -276,17 +250,16 @@
                             MDButton:
                                 on_press: root.use_defaults()
                                 MDButtonText:
-                                    text: "Use Default Settings"
+                                    text: "Use Default"
 
-            Widget:
-                size_hint_y: 1
+            MDWidget:
 
         # Validation message
         MDBoxLayout:
-            size_hint_y: None
-            height: dp(30)
+            size_hint: None, None
+            height: validation_label.texture_size[1]
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.8
+            width: min(root.width * 0.9, dp(640))
 
             MDLabel:
                 id: validation_label
@@ -295,16 +268,17 @@
                 theme_text_color: "Error" if "not accessible" in root.validation_message.lower() or "failed" in root.validation_message.lower() else "Primary"
 
         # Navigation buttons
-        MDBoxLayout:
-            orientation: 'horizontal'
-            size_hint_y: None
+        MDRelativeLayout:
+            #orientation: 'horizontal'
+            size_hint: None, None
             height: dp(50)
             spacing: dp(20)
             pos_hint: {'center_x': 0.5}
-            size_hint_x: 0.8
+            width: min(root.width * 0.9, dp(640))
 
             MDButton:
                 size_hint: 0.3, 1
+                pos_hint: {"x": 0}
                 on_release: root.go_back()
                 md_bg_color: app.theme_cls.surfaceColor
                 theme_text_color: "Custom"
@@ -315,12 +289,13 @@
                     text_color: app.theme_cls.onSurfaceColor
 
             # Spacer
-            Widget:
-                size_hint_x: 0.4
+            #Widget:
+            #    size_hint_x: 0.4
 
             # Validate and Continue
             MDButton:
                 size_hint: 0.3, 1
+                pos_hint: {"right": 1}
                 on_release: root.validate_and_complete()
                 disabled: root.is_validating
                 md_bg_color: app.theme_cls.primaryColor

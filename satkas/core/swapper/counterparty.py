@@ -13,6 +13,7 @@ from mnemonic import Mnemonic
 from bip44 import Wallet
 
 from satkas.core.db.models import Swap
+from satkas.core.expose import expose
 from satkas.core.services.base_service import ExternalWalletRequired, PaymentStatus
 from satkas.core.klib.kaddress import p2pk_address
 from satkas.core.blib.baddress import p2wpkh_address
@@ -534,7 +535,10 @@ class Counterparty:
                 SwapStatus.COMPLETED if final_status == 'COMPLETED' else SwapStatus.REFUNDED
             )
             # SwapEvent only has txid; use it for both kas and btc settlement ids.
-            await self._report(on_event, event_status, txid=txid)
+            await self._report(
+                on_event, event_status, txid=txid,
+                swap_id=row.id, swap_type=row.swap_type, swap_status=row.status,
+            )
             logger.info(f"Settlement confirmed: {final_status} ({txid})")
         except asyncio.CancelledError:
             raise
@@ -706,6 +710,7 @@ class Counterparty:
     # wallet makes the service raise ExternalWalletRequired, which the caller
     # surfaces as "do this one yourself".
 
+    @expose('/taker/create_ln_invoice')
     async def create_ln_invoice(self, sat_amount, memo=''):
         """Create an invoice for sat_amount, returning the bolt11 string."""
         return await self.sm.ln_wallet_service.create_invoice(sat_amount, memo)

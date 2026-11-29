@@ -1,5 +1,6 @@
 
 import json
+import os
 import time
 import logging
 
@@ -10,7 +11,7 @@ except ImportError:
 
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG)
+logger.setLevel(logging.DEBUG if os.getenv('DEBUG') else logging.INFO)
 
 
 class TakerNode(Node):
@@ -24,8 +25,9 @@ class TakerNode(Node):
         try:
             data = json.loads(line)
             short_pubkey = f"{data['pubkey'][:3]}...{data['pubkey'][-3:]}"
+            payload = data.get('payload') if data.get('type') != 'server_ping' else data.get('payload').get('swap_endpoint')
             logger.debug(f"[{self.short_pubkey}] TakerNode.read_message: "
-                         f"{data['type']}, {data['payload']}, {short_pubkey}")
+                         f"{data['type']}, {payload}, {short_pubkey}")
 
             remote_pubkey = data['pubkey']
 

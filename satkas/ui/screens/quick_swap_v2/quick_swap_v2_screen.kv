@@ -3,6 +3,7 @@
     MDBoxLayout:
         orientation: "vertical"
         spacing: 0
+        padding: 0
         size_hint_x: None
         size_hint_y: 1
         width: root.width if root.width <= dp(1000) else dp(1000)
@@ -17,7 +18,7 @@
             opacity: 1 if root.resume_active else 0
             disabled: not root.resume_active
 
-            MDCard:
+            SurfaceCard:
                 orientation: "vertical"
                 style: "elevated"
                 padding: dp(20)
@@ -71,7 +72,7 @@
             MDBoxLayout:
                 id: swap_form
                 orientation: "vertical"
-                padding: dp(16)
+                padding: dp(8), 0, dp(8), 0
                 adaptive_height: True
 
                 PeerSelectorCard:
@@ -114,7 +115,7 @@
                             height: dp(56) if root.ids.swap_editor.is_editing else 0
                             opacity: 1 * (0.5 if self.disabled else 1) if root.ids.swap_editor.is_editing else 0
                             md_bg_color_disabled: app.theme_cls.secondaryContainerColor
-                            disabled: not root.ids.swap_editor.is_valid or not root.ids.payout_bar.is_ready or root.ids.peer_selector.is_checking or root.ids.swap_editor.is_fetching_rate or root.resume_active or root.start_in_flight
+                            disabled: not root.ids.swap_editor.is_valid or not root.ids.payout_bar.is_ready or root.ids.swap_editor.is_fetching_rate or root.resume_active or root.start_in_flight
                             ripple_effect: False
                             on_release: root.start_swap()
                             MDButtonIcon:
@@ -138,7 +139,7 @@
                             MDButtonIcon:
                                 icon: "lightning-bolt"
                             MDButtonText:
-                                text: "Invoice ready · {} sats".format(int(root.ids.invoice_field.invoice_sats)) if root.ids.invoice_field.is_invoice_validated else "Read LN Invoice"
+                                text: "Invoice ready\n{} sats".format(int(root.ids.invoice_field.invoice_sats)) if root.ids.invoice_field.is_invoice_validated else "Read LN Invoice"
 
                         MDWidget:
                             size_hint_y: None

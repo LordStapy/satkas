@@ -65,6 +65,9 @@
         MDButton:
             style: "outlined"
             pos_hint: {"center_x": 0.5}
+            # The wizard configures live services, which a --connect client does not have.
+            opacity: 0 if app.runtime.remote else 1
+            disabled: app.runtime.remote
             on_release: app.root.current = "setup_wizard"
             MDButtonText:
                 text: "Restart Wizard"

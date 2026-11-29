@@ -3,21 +3,22 @@
 
     MDBoxLayout:
         orientation: 'vertical'
-        spacing: 20
-        padding: 40
+        spacing: dp(20)
+        padding: dp(16)
         pos_hint: {'center_x': 0.5, 'center_y': 0.5}
-        size_hint: 0.8, 0.8
+        size_hint: 1, 1
 
         # Spacer
-        Widget:
-            size_hint_y: 0.2
+        #Widget:
+            #size_hint_y: 0.2
 
         # Welcome title
         MDLabel:
             text: "Welcome to Satkas"
-            font_style: "Display"
-            size_hint_y: None
-            height: 60
+            font_style: "Headline"
+            role: "large"
+            #size_hint_y: None
+            #height: dp(60)
             halign: 'center'
             theme_text_color: "Primary"
 
@@ -34,19 +35,19 @@
         MDLabel:
             text: "This wizard will guide you through configuring:\n\n• Tor for network privacy\n• Kaspa and Bitcoin nodes or explorers for blockchain access\n• Kaspa and Bitcoin wallets for managing funds\n• Lightning Network wallet for fast payments"
             font_style: "Body"
-            size_hint_y: None
-            height: 100
+            #size_hint_y: None
+            #height: dp(100)
             halign: 'center'
             theme_text_color: "Secondary"
 
         # Spacer
-        Widget:
-            size_hint_y: 0.1
+        #Widget:
+            #size_hint_y: 0.1
 
         # Start button
         MDButton:
             size_hint: None, None
-            size: 200, 50
+            size: dp(200), dp(50)
             pos_hint: {'center_x': 0.5}
             on_press: root.start_setup()
             md_bg_color: app.theme_cls.primaryColor
@@ -57,5 +58,5 @@
                 text: "Start Setup"
 
         # Spacer
-        Widget:
-            size_hint_y: 0.2
+        #Widget:
+            #size_hint_y: 0.2

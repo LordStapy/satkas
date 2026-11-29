@@ -8,16 +8,18 @@ import logging
 os.environ["KIVY_NO_CONSOLELOG"] = "1"
 os.environ["KCFG_KIVY_LOG_LEVEL"] = "error"
 
-from satkas.core.services import ServiceManager
-service_manager = ServiceManager()
-from satkas.core.swapper.taker import Taker
-from satkas.core.p2p.taker_p2p_node import TakerNode
 import asyncio
+import sys
 
 import traceback
 
 from kivy.config import Config
-Config.set('input', 'mouse', 'mouse,disable_multitouch')
+from kivy.utils import platform
+if platform == 'android':
+    # SDL reports each tap as a finger and as a mouse click; the mouse provider would add a second touch
+    Config.remove_option('input', 'mouse')
+else:
+    Config.set('input', 'mouse', 'mouse,disable_multitouch')
 
 from kivy.lang import Builder
 from kivy.base import ExceptionManager, ExceptionHandler
@@ -43,6 +45,7 @@ from satkas.ui.screens.setup_wizard import SetupWizard
 from satkas.ui.screens.dashboard_screen import DashboardScreen
 from satkas.ui.screens.quick_swap_v2 import QuickSwapV2Screen
 from satkas.ui.screens.explore_screen import ExploreScreen
+from satkas.ui.screens.settings_screen import SettingsScreen
 from kivy.utils import hex_colormap
 
 logging.getLogger('taker').setLevel(logging.INFO)
@@ -70,6 +73,10 @@ class KaspaThemeManager(ThemeManager):
         LabelBase.register(
             name="RobotoMono",
             fn_regular=resource_find("data/fonts/RobotoMono-Regular.ttf"),
+        )
+        LabelBase.register(
+            name="KaspaIcon",
+            fn_regular=os.path.join(os.path.dirname(__file__), "ui", "media", "kaspa-icon.ttf")
         )
         super().__init__(*args, **kwargs)
         self.primary_palette = 'Kaspa'
@@ -199,10 +206,7 @@ class RootScreenManager(ScreenManager):
 
     async def load_settings(self):
         if self._db_initialized:
-            # initialize services
-            self.app.service_manager.initialize_services()
-            await self.app.service_manager.detect_all_services()
-            self.app.service_manager.enable_all_services()
+            await self.app.runtime.start_services()
         self._initialization_complete = True
 
     def _check_initialization_complete(self, dt):
@@ -221,15 +225,7 @@ class RootScreenManager(ScreenManager):
 
         # Check if database was already set up, if not, show setup wizard
         if self._db_initialized:
-            # Instantiate the Taker with the app's ServiceManager so
-            # orchestrators can reach kaspad/bitcoin/wallets via self.sm.
-            self.app.taker = self.app.taker(
-                wallet_passwd='',
-                service_manager=self.app.service_manager,
-            )
-            loop = asyncio.get_running_loop()
-            self.app.taker_p2p_node = TakerNode(loop, self.app.taker)
-            loop.create_task(self.app.taker_p2p_node.status_check(infinite_loop=True))
+            self.app.runtime.start_taker()
             # add screens to main screen
             main_screen = self.get_screen("main_screen")
             main_screen.children[0].ids.screen_manager.add_widget(
@@ -243,6 +239,9 @@ class RootScreenManager(ScreenManager):
             )
             main_screen.children[0].ids.screen_manager.add_widget(
                 self.app.explore_screen
+            )
+            main_screen.children[0].ids.screen_manager.add_widget(
+                self.app.settings_screen
             )
             self.current = "main_screen"
         else:
@@ -259,14 +258,31 @@ class SatKasApp(MDApp):
         # Window.size = (1280, 720)
         super().__init__(**kwargs)
         self.theme_cls = KaspaThemeManager()
-        self.service_manager = service_manager
-        self.taker = Taker  # NOTE: we are not instanciating the taker yet, later we'll call self.taker() with the correct parameters
-        self.taker_p2p_node = None
+        url = os.getenv('SATKAS_API_URL')
+        if url:
+            from satkas.remote.client import RemoteRuntime
+            self.runtime = RemoteRuntime(url)
+        else:
+            from satkas.core.runtime import Runtime
+            self.runtime = Runtime()
         self.maker = None
         self._dashboard_screen = None
         self._quick_swap_screen = None
         self._quick_swap_v2_screen = None
         self._explore_screen = None
+        self._settings_screen = None
+
+    @property
+    def service_manager(self):
+        return self.runtime.service_manager
+
+    @property
+    def taker(self):
+        return self.runtime.taker
+
+    @property
+    def taker_p2p_node(self):
+        return self.runtime.taker_p2p
 
     @property
     def dashboard_screen(self):
@@ -289,6 +305,13 @@ class SatKasApp(MDApp):
             self._explore_screen = ExploreScreen(name='explore_screen')
         return self._explore_screen
 
+    @property
+    def settings_screen(self):
+        """Lazy-load the settings screen."""
+        if self._settings_screen is None:
+            self._settings_screen = SettingsScreen(name='settings_screen')
+        return self._settings_screen
+
     def build(self):
         """Build the app with the responsive layout."""
         self.theme_cls.theme_style = "Dark"
@@ -300,17 +323,27 @@ class SatKasApp(MDApp):
         # Return the main widget
         manager = RootScreenManager()
         from kivy.core.window import Window
-        Window.size = (1280, 720)
+        from kivy.utils import platform
+        if platform in ("win", "linux", "macosx"):
+            Window.size = (1280, 720)
+        else:
+            Window.softinput_mode = "below_target"
         return manager
 
     def on_stop(self):
         # When a maker UI owns a MakerNode, close that node here.
-        self.service_manager.disable_all_services()
+        self.runtime.stop()
 
 
 def main():
     loop = asyncio.get_event_loop()
-    loop.run_until_complete(SatKasApp().async_run(async_lib='asyncio'))
+    app = SatKasApp()
+    if app.runtime.remote:
+        try:
+            loop.run_until_complete(app.runtime.connect())
+        except Exception as e:
+            sys.exit(f"Cannot reach the daemon at {app.runtime.url}: {e}")
+    loop.run_until_complete(app.async_run(async_lib='asyncio'))
     # if we have a maker node closing, wait for the closing task here
     # wait for all tasks to complete
     all_tasks = asyncio.all_tasks(loop=loop)

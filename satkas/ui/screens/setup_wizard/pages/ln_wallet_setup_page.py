@@ -3,16 +3,169 @@ import os
 
 from kivy.lang import Builder
 from kivy.metrics import dp
+from kivymd.app import App
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.button import MDButton, MDButtonText
 from kivymd.uix.widget import MDWidget
-from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlineText, MDDialogSupportingText
+from kivymd.uix.dialog import (
+    MDDialog, MDDialogButtonContainer, MDDialogContentContainer, MDDialogHeadlineText,
+)
+from kivymd.uix.label import MDLabel
+from kivymd.uix.textfield import MDTextField, MDTextFieldHintText
 from kivy.properties import StringProperty, BooleanProperty, ListProperty
 import asyncio
 from functools import partial
 
 
 Builder.load_file(os.path.join(os.path.dirname(__file__), 'ln_wallet_setup_page.kv'))
+
+
+def _registration_error(res):
+    if isinstance(res, dict):
+        detail = res.get('detail')
+        if isinstance(detail, str) and detail:
+            return detail
+        if isinstance(detail, list) and detail:
+            item = detail[0]
+            if isinstance(item, dict) and item.get('msg'):
+                return item['msg']
+            return str(item)
+        if res.get('message'):
+            return str(res['message'])
+        if 'inkey' in res or 'adminkey' in res:
+            return 'Registration did not return wallet keys.'
+    if isinstance(res, list):
+        return 'Registration did not return a wallet.'
+    if res:
+        return str(res)
+    return 'Registration failed.'
+
+
+class HostedLnbitsDialog(MDDialog):
+    def __init__(self, page, **kwargs):
+        self.page = page
+        self._busy = False
+        self.headline = MDDialogHeadlineText(text="Use Hosted LNBits")
+        self.disclaimer = MDLabel(
+            text=(
+                "This server is hosted by a third party, so your IP address "
+                "will be visible to them. An invitation code is required."
+            ),
+            adaptive_height=True,
+            theme_text_color="Secondary",
+        )
+        self.code_field = MDTextField(
+            MDTextFieldHintText(text="Invitation code"),
+            mode="outlined",
+            multiline=False,
+            size_hint_y=None,
+            height=dp(56),
+        )
+        self.code_field.bind(text=lambda *_: self._sync_register())
+        self.error_label = MDLabel(
+            text="",
+            size_hint_y=None,
+            height=0,
+            theme_text_color="Error",
+        )
+        self._content = MDDialogContentContainer(
+            self.disclaimer,
+            self.code_field,
+            self.error_label,
+            orientation="vertical",
+            spacing=dp(12),
+        )
+        self.dismiss_button = MDButton(
+            MDButtonText(text="Dismiss"),
+            style="text",
+            on_release=lambda *_: self.dismiss(),
+        )
+        app = App.get_running_app()
+        self.register_button = MDButton(
+            MDButtonText(
+                text="Register",
+                disabled_color=app.theme_cls.onSecondaryContainerColor,
+            ),
+            style="filled",
+            disabled=True,
+            opacity=0.5,
+            md_bg_color_disabled=app.theme_cls.secondaryContainerColor,
+            on_release=self._on_register,
+        )
+        self._buttons = MDDialogButtonContainer(
+            MDWidget(),
+            self.dismiss_button,
+            self.register_button,
+            spacing=dp(12),
+        )
+        super().__init__(
+            self.headline,
+            self._content,
+            self._buttons,
+            auto_dismiss=False,
+            **kwargs,
+        )
+
+    def _sync_register(self):
+        disabled = self._busy or not self.code_field.text.strip()
+        self.register_button.disabled = disabled
+        self.register_button.opacity = 0.5 if disabled else 1
+
+    def show_form(self):
+        self._busy = False
+        self.headline.text = "Use Hosted LNBits"
+        self.code_field.text = ""
+        self.error_label.text = ""
+        self.error_label.adaptive_height = False
+        self.error_label.height = 0
+        self._content.clear_widgets()
+        self._content.add_widget(self.disclaimer)
+        self._content.add_widget(self.code_field)
+        self._content.add_widget(self.error_label)
+        self._buttons.clear_widgets()
+        self._buttons.add_widget(MDWidget())
+        self._buttons.add_widget(self.dismiss_button)
+        self._buttons.add_widget(self.register_button)
+        self._sync_register()
+
+    def show_error(self, message):
+        self._busy = False
+        self.error_label.adaptive_height = True
+        self.error_label.text = message
+        self._sync_register()
+
+    def show_credentials(self, username, password, note):
+        self._busy = False
+        self.headline.text = "LNBits account created"
+        self._content.clear_widgets()
+        self._content.add_widget(MDLabel(
+            text=f"Username: {username}\nPassword: {password}",
+            adaptive_height=True,
+            allow_selection=True,
+        ))
+        self._content.add_widget(MDLabel(
+            text=note,
+            adaptive_height=True,
+            theme_text_color="Secondary",
+        ))
+        self._buttons.clear_widgets()
+        self._buttons.add_widget(MDWidget())
+        self._buttons.add_widget(MDButton(
+            MDButtonText(text="OK"),
+            style="text",
+            on_release=lambda *_: self.dismiss(),
+        ))
+
+    def _on_register(self, *_):
+        code = self.code_field.text.strip()
+        if not code or self._busy:
+            return
+        self._busy = True
+        self.error_label.text = ""
+        self.error_label.adaptive_height = False
+        self.error_label.height = 0
+        self._sync_register()
+        asyncio.create_task(self.page.register_hosted_account(code, self))
 
 
 class LnWalletSetupPage(MDScreen):
@@ -25,16 +178,14 @@ class LnWalletSetupPage(MDScreen):
     selected_wallet_type = StringProperty('external')
     wallet_types = ListProperty([
         {'name': 'External Wallet', 'value': 'external', 'description': 'Use an external Lightning Network wallet'},
-        {'name': 'LNBits', 'value': 'lnbits', 'description': 'Connect to an LNBits server for Lightning payments'},
+        {'name': 'LNBits', 'value': 'lnbits', 'description': 'Connect to an LNBits instance'},
         {'name': 'LNCLI (LND)', 'value': 'lncli', 'description': 'Connect to a local LND node via lncli'},
     ])
 
     # LNBits configuration fields
     base_url = StringProperty('')
-    user_id = StringProperty('')
     read_api_key = StringProperty('')
     admin_api_key = StringProperty('')
-    wallet_id = StringProperty('')
 
     # LND / lncli configuration fields
     lncli_bin = StringProperty('')
@@ -44,7 +195,6 @@ class LnWalletSetupPage(MDScreen):
     validation_message = StringProperty('')
     is_configured = BooleanProperty(False)
     show_fallback_prompt = BooleanProperty(False)
-    lnbits_create_disabled = BooleanProperty(False)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -86,34 +236,23 @@ class LnWalletSetupPage(MDScreen):
     def _load_wallet_config(self):
         """Load configuration for the selected wallet type."""
         if self.selected_wallet_type == 'external':
-            # External wallet has no configuration
             self.base_url = ''
-            self.user_id = ''
             self.read_api_key = ''
             self.admin_api_key = ''
-            self.wallet_id = ''
             self.lncli_bin = ''
             self.rpc_server = ''
         elif self.selected_wallet_type == 'lncli':
             self.lncli_bin = getattr(self.service, 'lncli_bin', '') or ''
             self.rpc_server = getattr(self.service, 'rpc_server', '') or ''
             self.base_url = ''
-            self.user_id = ''
             self.read_api_key = ''
             self.admin_api_key = ''
-            self.wallet_id = ''
         elif self.selected_wallet_type == 'lnbits':
             self.base_url = getattr(self.service, 'base_url', '')
-            self.user_id = getattr(self.service, 'user_id', '')
             self.read_api_key = getattr(self.service, 'read_api_key', '')
             self.admin_api_key = getattr(self.service, 'admin_api_key', '')
-            self.wallet_id = getattr(self.service, 'wallet_id', '')
             self.lncli_bin = ''
             self.rpc_server = ''
-        self._sync_lnbits_create_button()
-
-    def _sync_lnbits_create_button(self):
-        self.lnbits_create_disabled = bool(self.user_id and self.wallet_id)
 
     def on_wallet_type_selected(self, wallet_type):
         """Called when user selects a wallet type."""
@@ -127,21 +266,6 @@ class LnWalletSetupPage(MDScreen):
         self.service = self.service_manager.ln_wallet_service
         # Load its configuration
         self._load_wallet_config()
-
-    def lnbits_create_account(self):
-        """Called when create account button is pressed."""
-        self.lnbits_create_disabled = True
-        task = asyncio.create_task(self.service.create_new_account())
-        task.add_done_callback(partial(self.lnbits_account_created_cb, self))
-
-    @staticmethod
-    def lnbits_account_created_cb(cls, task):
-        """Called when account creation is complete."""
-        cls.user_id = cls.service.user_id
-        cls.read_api_key = cls.service.read_api_key
-        cls.admin_api_key = cls.service.admin_api_key
-        cls.wallet_id = cls.service.wallet_id
-        cls._sync_lnbits_create_button()
 
     def on_base_url_text(self, text):
         """Called when base URL text changes."""
@@ -165,10 +289,6 @@ class LnWalletSetupPage(MDScreen):
             # provide some error message to the user
             pass
 
-    def on_user_id_text(self, text):
-        """Called when user ID text changes."""
-        self.user_id = text
-
     def on_read_api_key_text(self, text):
         """Called when read API key text changes."""
         self.read_api_key = text
@@ -176,10 +296,6 @@ class LnWalletSetupPage(MDScreen):
     def on_admin_api_key_text(self, text):
         """Called when admin API key text changes."""
         self.admin_api_key = text
-
-    def on_wallet_id_text(self, text):
-        """Called when wallet ID text changes."""
-        self.wallet_id = text
 
     def on_lncli_bin_text(self, text):
         self.lncli_bin = text
@@ -195,53 +311,33 @@ class LnWalletSetupPage(MDScreen):
             self.lncli_bin = getattr(self.service, 'default_lncli', 'lncli')
             self.rpc_server = getattr(self.service, 'default_rpc_server', '127.0.0.1:10009')
 
-    def use_fallback(self):
-        """Use fallback LNBits server (third-party hosted)."""
-        self.base_url = getattr(self.service, 'fallback_base_url', 'https://lnbits.satkas.com')
-        self.show_fallback_prompt = False
-        if hasattr(self, 'fallback_dialog') and self.fallback_dialog:
-            self.fallback_dialog.dismiss()
-
-    def cancel_fallback(self):
-        """Cancel using fallback configuration."""
-        self.show_fallback_prompt = False
-        if hasattr(self, 'fallback_dialog') and self.fallback_dialog:
-            self.fallback_dialog.dismiss()
-
     def show_fallback_dialog(self):
-        """Show the fallback dialog programmatically."""
-        if MDDialog is None:
-            # Simple fallback - just use the configuration
-            self.use_fallback()
-            return
-
-        if not hasattr(self, 'fallback_dialog') or not self.fallback_dialog:
-            self.fallback_dialog = MDDialog(
-                MDDialogHeadlineText(
-                    text="Use Hosted LNBits Server?"
-                ),
-                MDDialogSupportingText(
-                    text="Would you like to connect to a hosted LNBits server?\nYour IP address will be visible to the third party."
-                ),
-                MDDialogButtonContainer(
-                    MDWidget(),
-                    MDButton(
-                        MDButtonText(
-                            text="Cancel"
-                        ),
-                        on_release=lambda x: self.cancel_fallback()
-                    ),
-                    MDButton(
-                        MDButtonText(
-                            text="Use Hosted Instance"
-                        ),
-                        on_release=lambda x: self.use_fallback()
-                    ),
-                    spacing=dp(15),
-                )
-            )
-
+        if not getattr(self, 'fallback_dialog', None):
+            self.fallback_dialog = HostedLnbitsDialog(self)
+        self.fallback_dialog.show_form()
         self.fallback_dialog.open()
+
+    async def register_hosted_account(self, invitation_code, dialog):
+        self.service.base_url = self.service.fallback_base_url
+        self.base_url = self.service.base_url
+        try:
+            result = await self.service.register_new_account(invitation_code=invitation_code)
+        except Exception as e:
+            dialog.show_error(str(e))
+            return
+        if not isinstance(result, dict) or not result.get('username') or not result.get('password'):
+            dialog.show_error(_registration_error(result))
+            return
+        self.read_api_key = self.service.read_api_key or ''
+        self.admin_api_key = self.service.admin_api_key or ''
+        note = "You can retrieve these from settings later."
+        try:
+            self.service.save_config()
+        except Exception:
+            note = "These settings were not saved. Copy them now."
+        if not dialog._is_open:
+            dialog.open()
+        dialog.show_credentials(result['username'], result['password'], note)
 
     async def validate_configuration(self):
         """Validate the current wallet configuration."""
@@ -262,14 +358,10 @@ class LnWalletSetupPage(MDScreen):
             elif self.selected_wallet_type == 'lnbits':
                 if hasattr(self.service, 'base_url'):
                     self.service.base_url = self.base_url
-                if hasattr(self.service, 'user_id'):
-                    self.service.user_id = self.user_id
                 if hasattr(self.service, 'read_api_key'):
                     self.service.read_api_key = self.read_api_key
                 if hasattr(self.service, 'admin_api_key'):
                     self.service.admin_api_key = self.admin_api_key
-                if hasattr(self.service, 'wallet_id'):
-                    self.service.wallet_id = self.wallet_id
 
             # Attempt detection
             detected = await self.service.detect()

@@ -9,12 +9,21 @@ from pathlib import Path
 from peewee import DateTimeField, Model, CharField, BooleanField, IntegerField, TextField
 from playhouse.migrate import SqliteDatabase
 
+from satkas.core.expose import expose
+
 
 def get_data_dir(app_name: str = "satkas") -> Path:
     """
     Return the user data directory.
     """
-    # TODO: Android support before other branches
+    # Before the posix branch: Android is posix too, and ~/.satkas is the wrong place.
+    # Context.getFilesDir() survives app updates. No App instance required.
+    if hasattr(sys, "getandroidapilevel"):
+        from jnius import autoclass, cast
+        activity = autoclass("org.kivy.android.PythonActivity").mActivity
+        context = cast("android.content.Context", activity)
+        files_dir = cast("java.io.File", context.getFilesDir()).getAbsolutePath()
+        return Path(files_dir)
     if os.name == "posix":
         path = Path.home() / f".{app_name}"
     elif "LOCALAPPDATA" in os.environ:
@@ -46,6 +55,8 @@ db_path = os.getenv('SATKAS_DB_PATH', None)
 if db_path is None:
     db_path = get_data_dir() / 'satkas.db'
 db = SqliteDatabase(db_path, timeout=10)
+# A remote client sets it to forward its saves: hook(instance, only).
+db_write_hook = None
 
 
 class BaseModel(Model):
@@ -55,7 +66,16 @@ class BaseModel(Model):
     created_at = DateTimeField(default=datetime.datetime.now)
     updated_at = DateTimeField(default=datetime.datetime.now)
 
+    def save(self, *args, **kwargs):
+        result = super().save(*args, **kwargs)
+        if db_write_hook is not None:
+            db_write_hook(self, kwargs.get('only'))
+        return result
 
+
+# Only swaps still running are replicated; a row that ends is pushed once more, in its final state.
+@expose('/db/swap', table=True, exclude=('secret',),
+        where=lambda: Swap.status.not_in(('COMPLETED', 'REFUNDED', 'EXPIRED', 'FAILED')))
 class Swap(BaseModel):
     swap_type = CharField(default='')
     # Indexed because a swap's key index is its row's position among its own
@@ -122,6 +142,9 @@ class TakerWallet(WalletModel):
     pass
 
 
+# last_seen moves on every message from a peer; clients only need it for a 24 h cutoff.
+@expose('/db/p2p_node', table=True, key='pubkey', writable=('alias', 'favourite', 'ignored'),
+        coarse={'last_seen': 3600})
 class P2PNode(BaseModel):
     pubkey = CharField(unique=True, index=True)
     role = CharField()  # server / client
@@ -139,6 +162,9 @@ class P2PNode(BaseModel):
     last_seen = DateTimeField(null=True)
 
 
+# service.* settings hold service credentials and never leave the daemon.
+@expose('/db/setting', table=True, key='name', writable=('value', 'value_type'), insert=True,
+        where=lambda: ~Setting.name.startswith('service.'))
 class Setting(BaseModel):
     """Application settings table for storing all app configuration."""
     name = CharField(unique=True, index=True)  # e.g., "service.kaspad.host"

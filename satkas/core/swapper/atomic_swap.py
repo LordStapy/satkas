@@ -7,9 +7,10 @@ import hashlib
 from pprint import pformat
 
 from bitcoinutils.transactions import Transaction, TxInput, TxOutput, TxWitnessInput, Locktime
-from bitcoinutils.keys import PrivateKey, P2wpkhAddress, P2wshAddress
+from bitcoinutils.keys import PublicKey, P2wpkhAddress, P2wshAddress
 from bitcoinutils.utils import to_satoshis
 from bitcoinutils.setup import setup as btc_network_setup
+from coincurve import PrivateKey
 
 from satkas.core.klib.kbech32 import decode_address
 from satkas.core.klib.kaddress import get_pubkey_hash, p2sh_address_from_script
@@ -29,6 +30,7 @@ from satkas.core.klib.kdatatype import (
 from satkas.core.klib.ksign import raw_tx_in_signature
 from satkas.core.klib.serialization import gen_rpc_transaction
 
+from satkas.core.blib.bsign import sign_segwit_digest
 from satkas.core.blib.scripting import build_btc_contract_script, build_btc_spend_script
 
 logger = logging.getLogger('atomic_swap')
@@ -277,10 +279,12 @@ class AtomicSwap:
     async def spend_btc_contract(self, secret=None):
         if secret is None:
             # refund path
-            private_key = PrivateKey.from_bytes(self.btc_sender_private_key)
+            # private_key = bitcoinutils.keys.PrivateKey.from_bytes(self.btc_sender_private_key)
+            privkey = self.btc_sender_private_key
             out_address = self.btc_output_address if self.btc_output_address else self.btc_sender_address
         else:
-            private_key = PrivateKey.from_bytes(self.btc_receiver_private_key)
+            # private_key = bitcoinutils.keys.PrivateKey.from_bytes(self.btc_receiver_private_key)
+            privkey = self.btc_receiver_private_key
             out_address = self.btc_output_address if self.btc_output_address else self.btc_receiver_address
         # build_btc_contract() rebinds btc_sender_address/btc_receiver_address to
         # P2wpkhAddress objects, so the fallbacks above are objects while callers
@@ -288,7 +292,8 @@ class AtomicSwap:
         # the string form.
         if not isinstance(out_address, str):
             out_address = out_address.to_string()
-        pubkey = private_key.get_public_key()
+        # pubkey = private_key.get_public_key()
+        pubkey = PublicKey.from_hex(PrivateKey(privkey).public_key.format(compressed=True).hex())
 
         # Spend refresh: same dust_limit as honor, cap 10 (honor uses 3).
         dust_limit = 1000  # sats; become env/setting later
@@ -309,7 +314,7 @@ class AtomicSwap:
         amount_sum = 0
         tx_inputs = []
         for utxo in self.btc_utxos:
-            tx_inputs.append(TxInput(utxo['txid'], utxo['vout'], sequence=b"\xfe\xff\xff\xff"))
+            tx_inputs.append(TxInput(utxo['txid'], utxo['vout'], sequence=b"\xfd\xff\xff\xff"))
             amount = utxo['amount']
             amounts.append(amount)
             amount_sum += amount
@@ -341,9 +346,13 @@ class AtomicSwap:
         tx.witnesses.clear()
 
         for i, txIn in enumerate(tx.inputs):
-            sig = private_key.sign_segwit_input(
-                tx, i, self.btc_contract_script, to_satoshis(amounts[i])
+            # sig = private_key.sign_segwit_input(
+            #     tx, i, self.btc_contract_script, to_satoshis(amounts[i])
+            # )
+            digest = tx.get_transaction_segwit_digest(
+                i, self.btc_contract_script, to_satoshis(amounts[i])
             )
+            sig = sign_segwit_digest(privkey, digest)
             spend_script = build_btc_spend_script(
                 sig, pubkey, contract_hex,
                 refund=(not secret), secret=secret

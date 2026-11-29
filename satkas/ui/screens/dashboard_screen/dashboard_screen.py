@@ -4,11 +4,12 @@ import os
 from kivy.animation import Animation
 from kivy.app import App
 from kivy.lang import Builder
-from kivy.properties import AliasProperty, ColorProperty, ObjectProperty
-from kivymd.uix.card import MDCard
+from kivy.properties import (
+    AliasProperty, BooleanProperty, ColorProperty, ObjectProperty, StringProperty,
+)
 from kivymd.uix.boxlayout import MDBoxLayout
 
-from satkas.ui.common.adaptive_card_grid import AdaptiveCardGrid  # used by the kv
+from satkas.ui.common import AdaptiveCardGrid, SurfaceCard  # AdaptiveCardGrid used by the kv
 from satkas.ui.screens.base_responsive_layout import (
     BaseResponsiveLayout,
     DesktopLayout,
@@ -78,61 +79,16 @@ class DashboardScreenMobile(MobileLayout):
     pass
 
 
-class ServiceCard(MDCard):
-    service = ObjectProperty(
-        type('Service', (), {
-            'service_name': '',
-            'service_status_string': '',
-            'is_enabled': False,
-            'is_detected': False,
-            'can_refresh': False,
-            'service_icon': 'help-circle-outline',
-            'icon_style': '',
-        }),
-        rebind=True)
+class ServiceCard(SurfaceCard):
+    service = ObjectProperty(None, allownone=True)
 
-    service_name = AliasProperty(
-        lambda self: getattr(self.service, 'service_name', ''),
-        lambda self, value: setattr(self.service, 'service_name', value),
-        bind=['service'],
-        cache=False,
-    )
-    service_status_string = AliasProperty(
-        lambda self: getattr(self.service, 'service_status_string', ''),
-        lambda self, value: setattr(self.service, 'service_status_string', value),
-        bind=['service'],
-        cache=False,
-    )
-    service_is_enabled = AliasProperty(
-        lambda self: getattr(self.service, 'is_enabled', False),
-        lambda self, value: setattr(self.service, 'is_enabled', value),
-        bind=['service'],
-        cache=False,
-    )
-    service_is_detected = AliasProperty(
-        lambda self: getattr(self.service, 'is_detected', False),
-        lambda self, value: setattr(self.service, 'is_detected', value),
-        bind=['service'],
-        cache=False,
-    )
-    service_can_refresh = AliasProperty(
-        lambda self: bool(getattr(self.service, 'can_refresh', False)),
-        bind=['service'],
-        cache=False,
-    )
-    service_icon = AliasProperty(
-        lambda self: getattr(self.service, 'service_icon', 'help-circle-outline'),
-        bind=['service'],
-        cache=False,
-    )
-    service_icon_color = AliasProperty(
-        lambda self: ICON_STYLES.get(
-            getattr(self.service, 'icon_style', ''),
-            (1, 1, 1, 1),
-        ),
-        bind=['service'],
-        cache=False,
-    )
+    service_name = StringProperty('')
+    service_status_string = StringProperty('')
+    service_is_enabled = BooleanProperty(False)
+    service_is_detected = BooleanProperty(False)
+    service_can_refresh = BooleanProperty(False)
+    service_icon = StringProperty('help-circle-outline')
+    service_icon_color = ColorProperty((1, 1, 1, 1))
     status_dot_icon = AliasProperty(
         lambda self: 'circle' if self.service_is_enabled else 'circle-outline',
         bind=['service_is_enabled'],
@@ -142,43 +98,31 @@ class ServiceCard(MDCard):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self._service_observer = None
+        self._watched = None
         self._status_pulse_anim = None
 
     def on_service(self, *args):
-        # Unsubscribe from previous service
-        if self._service_observer and hasattr(self, 'service') and hasattr(self.service, 'unregister_observer'):
-            try:
-                self.service.unregister_observer(self._service_observer)
-            except Exception:
-                pass
+        if self._watched is not None:
+            self._watched.unregister_observer(self._on_service_changed)
+        self._watched = self.service
+        if self.service is not None:
+            self.service.register_observer(self._on_service_changed)
+            self.apply_status(self.service.as_dict())
 
-        # Define observer callback
-        def _observer(changed_fields):
-            field_map = {
-                'service_name': 'service_name',
-                'service_status_string': 'service_status_string',
-                'is_enabled': 'service_is_enabled',
-                'is_detected': 'service_is_detected',
-                'can_refresh': 'service_can_refresh',
-                'service_icon': 'service_icon',
-                'icon_style': 'service_icon_color',
-            }
-            for f in changed_fields or []:
-                prop_name = field_map.get(f)
-                if prop_name:
-                    try:
-                        self.property(prop_name).dispatch(self)
-                    except Exception:
-                        pass
+    def _on_service_changed(self, _fields):
+        self.apply_status(self.service.as_dict())
 
-        self._service_observer = _observer
-        # Subscribe to new service
-        if hasattr(self.service, 'register_observer'):
-            try:
-                self.service.register_observer(self._service_observer)
-            except Exception:
-                pass
+    def apply_status(self, values):
+        """Set the card from a service's as_dict()."""
+        self.service_name = values['service_name']
+        self.service_status_string = values['service_status_string']
+        self.service_is_enabled = bool(values['is_enabled'])
+        self.service_is_detected = bool(values['is_detected'])
+        self.service_can_refresh = bool(values['can_refresh'])
+        self.service_icon = values['service_icon']
+        self.service_icon_color = ICON_STYLES.get(values['icon_style'], (1, 1, 1, 1))
+
+    def on_service_name(self, *args):
         self._sync_status_pulse()
 
     def on_service_is_enabled(self, *args):
@@ -194,7 +138,7 @@ class ServiceCard(MDCard):
 
     def _sync_status_pulse(self, *args):
         self._stop_status_pulse()
-        if "External" in getattr(self.service, "service_name", ""):
+        if "External" in self.service_name:
             self.status_dot_display_color = _DOT_IDLE
         elif self.service_is_enabled and self.service_is_detected:
             self.status_dot_display_color = _DOT_OK_DIM

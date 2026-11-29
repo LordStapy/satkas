@@ -5,8 +5,10 @@ __pycache__/
 satkas.egg-info/
 venv/
 build/
+buildozer/
 dist/
 .cursor/
+.pytest_cache/
 
 satkas/core/db/satkas.db
 satkas/core/klib/wallet.proto

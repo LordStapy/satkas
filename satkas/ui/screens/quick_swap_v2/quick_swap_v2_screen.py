@@ -23,6 +23,7 @@ from kivymd.uix.textfield import MDTextField, MDTextFieldHintText
 from kivymd.uix.widget import MDWidget
 from kivymd.uix.snackbar import MDSnackbar, MDSnackbarText
 
+from satkas.ui.common import SurfaceCard  # used by the kv
 from satkas.ui.utils import make_qr
 # from satkas.core.klib.kaddress import decode_address  # used by retired ask_output_address
 from .swap_controller import SwapController
@@ -89,7 +90,6 @@ class QuickSwapV2Screen(MDScreen):
         self._sat2kas_valid_until = 0
         self._kas2btc_valid_until = 0
         self._btc2kas_valid_until = 0
-        self._resume_saw_swap = False
         self._invoice_dialog = None
 
         # Initialize controller; interaction is bound once KV has wired ids.
@@ -146,50 +146,50 @@ class QuickSwapV2Screen(MDScreen):
         'refunding', 'refunded', 'failed',
     }
 
-    def _attach_resume_ui(self):
-        taker = self.app.taker
-        task = getattr(taker, '_resume_task', None)
-        if task is None or task.done():
-            return
-        self._resume_saw_swap = False
-        taker.on_event = self._on_resume_event
-        task.add_done_callback(
-            lambda t: Clock.schedule_once(lambda dt: self._on_resume_done(t), 0)
-        )
+    _RESUME_TERMINAL = ('completed', 'refunded', 'failed')
 
-    def _on_resume_event(self, event):
-        status = getattr(event, 'status', '') or ''
-        row = getattr(self.app.taker, 'db_swap', None)
-        row_status = getattr(row, 'status', '') if row else ''
-        swap_type = getattr(row, 'swap_type', '') if row else ''
-        kas = getattr(event, 'kas_amount', None)
-        sat = getattr(event, 'sat_amount', None)
+    def _attach_resume_ui(self):
+        self._apply_resume_view(self.app.taker.resuming)
+        Clock.schedule_interval(self._check_resume, 3)
+
+    def _apply_resume_view(self, view):
+        status = view.get('status') or ''
         if not self.resume_active:
-            funded = row_status == 'FUNDED' or status in self._RESUME_FUNDED_EVENTS
-            if not funded:
+            funded = view.get('swap_status') == 'FUNDED' or status in self._RESUME_FUNDED_EVENTS
+            if not (view.get('resuming') and funded):
                 return
             self.resume_active = True
             if self.refresh_rate_task and not self.refresh_rate_task.done():
                 self.refresh_rate_task.cancel()
-        self._resume_saw_swap = True
-        if swap_type:
-            self.resume_headline = f"Completing {swap_type}"
+        if view.get('swap_type'):
+            self.resume_headline = f"Completing {view['swap_type']}"
+        kas, sat = view.get('kas_amount'), view.get('sat_amount')
         if kas or sat:
             self.resume_detail = f"{kas or '—'} KAS  ·  {sat or '—'} sats"
-        payload = event.as_dict() if hasattr(event, 'as_dict') else {}
-        countdown = self._countdown_text(payload)
+        # Polled, so seconds would jitter; the panel is read-only, minutes are enough.
+        seconds = view.get('time_remaining')
+        if seconds is not None:
+            minutes = max(int(seconds), 0) // 60
+            countdown = f"Time remaining: {minutes} min" if minutes else "Time remaining: < 1 min"
+        else:
+            countdown = self._countdown_text(view)
         label = self._RESUME_STATUS.get(status, status.replace('_', ' ') or 'Working')
         self.resume_status_text = f"{label}" + (f"  ·  {countdown}" if countdown else "")
 
-    def _on_resume_done(self, task):
-        err = None if task.cancelled() else task.exception()
-        if not getattr(self, '_resume_saw_swap', False):
-            return
-        self.resume_finished = True
-        if err:
-            self.resume_status_text = f"Stopped: {err}"
-        elif task.cancelled():
-            self.resume_status_text = "Stopped"
+    def _check_resume(self, _dt):
+        """Poll taker.resuming; keeps going past run_resume until settlement is final."""
+        view = self.app.taker.resuming
+        self._apply_resume_view(view)
+        if view.get('resuming'):
+            return True
+        if not self.resume_active:
+            return False
+        if not self.resume_finished:
+            self.resume_finished = True
+            err = view.get('error')
+            if err:
+                self.resume_status_text = f"Stopped: {err}"
+        return (view.get('status') or '') not in self._RESUME_TERMINAL
 
     def dismiss_resume_panel(self):
         self.resume_active = False
@@ -220,7 +220,7 @@ class QuickSwapV2Screen(MDScreen):
             and self.controller.last_event is not None
         ):
             asyncio.create_task(
-                self.on_swap_update(self.controller.last_event.as_dict())
+                self.on_swap_update(self.controller.last_event)
             )
     
     def on_leave(self):
@@ -240,7 +240,7 @@ class QuickSwapV2Screen(MDScreen):
             self.ids.peer_selector.apply_peers([])
             return
         try:
-            hosts = node.online_makers()
+            hosts = [host for host in node.online_makers().values() if host]
         except Exception:
             return
         self.ids.peer_selector.apply_peers(hosts)
@@ -308,7 +308,7 @@ class QuickSwapV2Screen(MDScreen):
                     
                     if best_peer:
                         peer_selector.actual_peer = best_peer
-                        self.app.taker.maker_endpoint = best_peer
+                        self.app.taker.set_maker(best_peer)
                     else:
                         # No peers responded, stay offline
                         peer_selector.actual_peer = ""
@@ -323,7 +323,7 @@ class QuickSwapV2Screen(MDScreen):
                     peer_selector.update_status("checking", f"Fetching rates {amount_info}...".strip())
                     peer = peer_selector.selected_peer
                     peer_selector.actual_peer = peer
-                    self.app.taker.maker_endpoint = peer
+                    self.app.taker.set_maker(peer)
                     
                     logger.debug(f"{time.ctime()} - Querying {peer} for {kas_amount:.0f} KAS ({send_kas_type}/{send_btc_type})")
                     
@@ -338,15 +338,15 @@ class QuickSwapV2Screen(MDScreen):
                     new_kas2sat_rate = 0
                     new_sat2kas_rate = 0
                     
-                    if kas2sat_res and not isinstance(kas2sat_res, Exception):
-                        new_kas2sat_rate = list(kas2sat_res[0].values())[0][0] if kas2sat_res[0] else 0
-                        send_kas_until = kas2sat_res[1]
+                    if not isinstance(kas2sat_res, Exception) and kas2sat_res['ok']:
+                        new_kas2sat_rate = kas2sat_res['price']
+                        send_kas_until = kas2sat_res['valid_until']
                     else:
                         send_kas_until = time.time() + 30
                     
-                    if sat2kas_res and not isinstance(sat2kas_res, Exception):
-                        new_sat2kas_rate = list(sat2kas_res[0].values())[0][0] if sat2kas_res[0] else 0
-                        send_btc_until = sat2kas_res[1]
+                    if not isinstance(sat2kas_res, Exception) and sat2kas_res['ok']:
+                        new_sat2kas_rate = sat2kas_res['price']
+                        send_btc_until = sat2kas_res['valid_until']
                     else:
                         send_btc_until = time.time() + 30
 
@@ -363,6 +363,7 @@ class QuickSwapV2Screen(MDScreen):
                     and editor.last_quote['peer'] != peer_selector.actual_peer
                 ):
                     editor.last_quote = None
+                    peer_selector.sync_status_message()
 
                 # Update rates for the active mode (off-chain and on-chain offers are independent)
                 if editor.swap_mode == "onchain":
@@ -478,13 +479,13 @@ class QuickSwapV2Screen(MDScreen):
             sat2kas_rate = 0
             valid_until = time.time() + 30
             
-            if kas2sat_res and not isinstance(kas2sat_res, Exception):
-                kas2sat_rate = list(kas2sat_res[0].values())[0][0] if kas2sat_res[0] else 0
-                valid_until = kas2sat_res[1]
+            if not isinstance(kas2sat_res, Exception) and kas2sat_res['ok']:
+                kas2sat_rate = kas2sat_res['price']
+                valid_until = kas2sat_res['valid_until']
             
-            if sat2kas_res and not isinstance(sat2kas_res, Exception):
-                sat2kas_rate = list(sat2kas_res[0].values())[0][0] if sat2kas_res[0] else 0
-                valid_until = min(valid_until, sat2kas_res[1])
+            if not isinstance(sat2kas_res, Exception) and sat2kas_res['ok']:
+                sat2kas_rate = sat2kas_res['price']
+                valid_until = min(valid_until, sat2kas_res['valid_until'])
             
             # Select best based on current direction
             current_rate = kas2sat_rate if sends_kas else sat2kas_rate
@@ -515,7 +516,7 @@ class QuickSwapV2Screen(MDScreen):
                 self._kas2sat_valid_until = best_valid_until
                 self._sat2kas_valid_until = best_valid_until
             # Set the best peer as the maker endpoint
-            self.app.taker.maker_endpoint = best_peer
+            self.app.taker.set_maker(best_peer)
         else:
             logger.debug(f"  → No peers available")
         
@@ -599,7 +600,7 @@ class QuickSwapV2Screen(MDScreen):
         existing = getattr(self, '_invoice_dialog', None)
         if existing is not None:
             existing.dismiss()
-        flavor = getattr(self.app.service_manager, '_preferred_ln_wallet', 'external')
+        flavor = self.app.service_manager.preferred_ln_wallet
         expected = self._quoted_sat_amount()
         dialog = InvoiceInputDialog(
             on_confirm_callback=self.apply_invoice,
@@ -678,9 +679,10 @@ class QuickSwapV2Screen(MDScreen):
             logger.info(f"Starting swap: {editor.swap_direction}, KAS: {quote['kas_amount']}, sats: {quote['sat_amount']}, rate: {quote['price']}")
 
             payout = self.ids.payout_bar
-            self.app.taker.output_address = payout.kas_address
-            if editor.swap_mode == "onchain":
-                self.app.taker.btc_output_address = payout.btc_address
+            self.app.taker.set_payout(
+                payout.kas_address,
+                payout.btc_address if editor.swap_mode == "onchain" else None,
+            )
             payout.is_locked = True
 
             editor.collapse()
@@ -897,7 +899,7 @@ class QuickSwapV2Screen(MDScreen):
             self.cancel_button_text = "Back to Main Screen"
 
         elif status == 'refunded':
-            status_widget.ids.status_info_label.text_color = (0.8, 0.8, 0, 1)
+            status_widget.ids.status_info_label.text_color = (0, 0.8, 0, 1)
             txid = update.get('txid')
             status_widget.status_text = "Refunded!"
             if txid:
@@ -929,12 +931,15 @@ class QuickSwapV2Screen(MDScreen):
             self.swap_final_state = "expired"
             status_widget.is_expired = True
             status_widget.show_refund = False
-            status_widget.countdown_text = self._countdown_text(update, refund=True)
             if self.controller.contract_funded or self.controller.btc_contract_funded or status_widget.is_funded:
+                status_widget.countdown_text = self._countdown_text(update, refund=True)
                 status_widget.ids.status_info_label.text_color = (0.8, 0.8, 0, 1)
                 status_widget.status_text = "Swap expired, waiting for refund..."
                 self.show_cancel_button = False
             else:
+                # A late payment is reported afterward as monitoring, which
+                # puts the refund countdown back up.
+                status_widget.countdown_text = ""
                 status_widget.ids.status_info_label.text_color = (0.8, 0, 0, 1)
                 status_widget.status_text = "Swap expired"
                 status_widget.is_focused = False
