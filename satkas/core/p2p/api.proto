@@ -1,0 +1,150 @@
+// Local daemon API of p2p-offers, served over gRPC on a Unix domain socket.
+//
+// Every request carries the cookie from `<data_dir>/.cookie` in the `authorization` metadata.
+// Clients sign books themselves and use PublishSigned, so maker keys never cross the socket.
+
+syntax = "proto3";
+package offers.api.v1;
+
+import "offer.proto";
+
+service OfferNode {
+  rpc Subscribe(MarketRequest) returns (Empty);
+  rpc Unsubscribe(MarketRequest) returns (Empty);
+  // A serialized offers.v1.Envelope (signed MakerBook or Cancel).
+  rpc PublishSigned(PublishSignedRequest) returns (Empty);
+  rpc Offers(OffersRequest) returns (OffersResponse);
+  rpc Events(EventsRequest) returns (stream NodeEvent);
+  rpc Status(Empty) returns (NodeStatus);
+  rpc ContactAddresses(Empty) returns (ContactAddressesResponse);
+  // The node's Prometheus metrics (OpenMetrics text), for tools that cannot reach the
+  // loopback-only metrics endpoint (e.g. the testbed, one container per node).
+  rpc Metrics(Empty) returns (MetricsResponse);
+}
+
+message Empty {}
+
+message MarketRequest {
+  string market = 1;
+}
+
+message PublishSignedRequest {
+  bytes envelope = 1;
+}
+
+message OffersRequest {
+  string market = 1;
+  // Optional: only books that quote this swap type (e.g. "sat2kas").
+  string swap_type = 2;
+}
+
+message StoredBook {
+  offers.v1.MakerBook book = 1;
+  // The signed envelope exactly as received.
+  bytes envelope = 2;
+  uint64 received_at_ms = 3;
+  // Lower-case hex of maker_pubkey (the satkas `pubkey`).
+  string maker_pubkey_hex = 4;
+  // The book rendered as a satkas `server_ping` payload (JSON object), ready for
+  // `Orderbook.replace_maker(maker_pubkey_hex, payload["swap_endpoint"], payload)`.
+  string satkas_payload_json = 5;
+}
+
+message OffersResponse {
+  repeated StoredBook books = 1;
+}
+
+message EventsRequest {
+  // Optional: only offer events of this market (connectivity events are always sent).
+  string market = 1;
+}
+
+message BookRemoved {
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    EXPIRED = 1;
+    CANCELLED = 2;
+    EVICTED = 3;    // pushed out of the node's full book by a newer one
+  }
+  offers.v1.KeyType key_type = 1;
+  string maker_pubkey_hex = 2;
+  string market = 3;
+  Reason reason = 4;
+}
+
+message PeerEvent {
+  string peer_id = 1;
+  bool outbound = 2;
+}
+
+message BelowMinPeers {
+  uint32 connected = 1;
+  uint32 min_peers = 2;
+}
+
+message PublishFailed {
+  string market = 1;
+  string reason = 2;
+}
+
+// The client fell behind and missed this many events; it should re-read Offers.
+message Lagged {
+  uint64 missed = 1;
+}
+
+message NodeEvent {
+  oneof kind {
+    StoredBook book_added = 1;
+    StoredBook book_updated = 2;
+    BookRemoved book_removed = 3;
+    PeerEvent peer_connected = 4;
+    PeerEvent peer_disconnected = 5;
+    BelowMinPeers below_min_peers = 6;
+    PublishFailed publish_failed = 7;
+    Lagged lagged = 8;
+  }
+}
+
+message MeshInfo {
+  string market = 1;
+  uint32 mesh_peers = 2;
+  uint32 topic_peers = 3;
+}
+
+message PeerInfo {
+  string peer_id = 1;
+  bool outbound = 2;
+  string address = 3;
+  double score = 4;
+}
+
+message MarketSize {
+  string market = 1;
+  uint64 books = 2;
+}
+
+message NodeStatus {
+  string peer_id = 1;
+  string network_mode = 2;
+  uint32 connected_peers = 3;
+  uint32 outbound_peers = 4;
+  repeated string listen_addresses = 5;
+  repeated string external_addresses = 6;
+  repeated string subscriptions = 7;
+  repeated MeshInfo mesh = 8;
+  uint64 book_entries = 9;
+  repeated MarketSize book_per_market = 10;
+  uint32 known_peers = 11;
+  uint32 routing_table_peers = 12;
+  repeated PeerInfo peers = 13;
+  // Running as a dedicated bootstrap node (no markets, short sessions).
+  bool bootstrap_node = 14;
+}
+
+message ContactAddressesResponse {
+  repeated string addresses = 1;
+}
+
+message MetricsResponse {
+  string openmetrics = 1;
+}

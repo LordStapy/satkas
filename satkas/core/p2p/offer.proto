@@ -1,0 +1,88 @@
+// Wire format of the offer network: every GossipSub message is one `Envelope`.
+//
+// The unit of propagation is a maker's complete book for one market (`MakerBook`), the same
+// shape satkas makers already broadcast in their `server_ping` payload:
+//
+//   satkas payload                         MakerBook
+//   --------------------------------       ------------------------------------------
+//   pubkey (x-only secp256k1, hex)    ->   key_type = SECP256K1_SCHNORR, maker_pubkey
+//   ts (unix seconds, float)          ->   created_at_ms
+//   swap_endpoint / onion             ->   swap_endpoint
+//   features {}                       ->   features
+//   sat2kas: [{price, min_amount,     ->   sides { swap_type: "sat2kas",
+//              max_amount}, ...]               levels { price, min_amount, max_amount } }
+//   kas2sat / btc2kas / kas2btc       ->   one SideBook each
+//   server_goodbye                    ->   Cancel
+//
+// The maker's key signs the exact serialized `body` bytes, so no canonical re-encoding is needed.
+
+syntax = "proto3";
+package offers.v1;
+
+// Signature scheme of `maker_pubkey`.
+enum KeyType {
+  KEY_TYPE_UNSPECIFIED = 0;
+  // 32-byte Ed25519 public key. Signature: Ed25519 (RFC 8032, strict) over `domain || body`.
+  ED25519 = 1;
+  // 32-byte x-only secp256k1 public key (the satkas node key). Signature: BIP340 Schnorr over
+  // SHA-256(`domain || body`).
+  SECP256K1_SCHNORR = 2;
+}
+
+// One price level of a maker ladder, as in satkas `{"price", "min_amount", "max_amount"}`.
+message PriceLevel {
+  uint64 price = 1;       // integer price (satkas `p2p_price`); unit is a market convention
+  uint64 min_amount = 2;  // smallest accepted amount (same unit as satkas)
+  uint64 max_amount = 3;  // largest accepted amount
+}
+
+// Every level a maker quotes for one swap type (satkas side: sat2kas, kas2sat, btc2kas, kas2btc).
+message SideBook {
+  string swap_type = 1;
+  repeated PriceLevel levels = 2;
+}
+
+message Feature {
+  string key = 1;
+  string value = 2;
+}
+
+// A maker's complete book for one market. A newer book (higher `sequence`) replaces the previous
+// one for the same (key_type, maker_pubkey, market); sides missing from it are cleared.
+message MakerBook {
+  uint32 version = 1;              // MUST be 1
+  KeyType key_type = 2;
+  bytes maker_pubkey = 3;          // 32 bytes
+  string market = 4;               // e.g. "KAS-BTC"; MUST match the topic
+  uint64 created_at_ms = 5;        // Unix ms of this version (satkas `ts`)
+  uint64 expires_at_ms = 6;        // Unix ms; at most created_at_ms + max TTL (180 s)
+  uint64 sequence = 7;             // strictly increasing per (maker, market)
+  repeated SideBook sides = 8;
+  string swap_endpoint = 9;        // where takers reach the maker (satkas `swap_endpoint`)
+  repeated string contact = 10;    // optional maker node multiaddrs incl. /p2p/<peer id>, max 4
+  repeated Feature features = 11;  // satkas `features`
+  bytes pow = 12;                  // reserved for the optional anti-spam proof; empty when unused
+}
+
+// Removes a maker's book for one market immediately (satkas `server_goodbye`).
+message Cancel {
+  uint32 version = 1;
+  KeyType key_type = 2;
+  bytes maker_pubkey = 3;
+  string market = 4;
+  uint64 created_at_ms = 5;
+  uint64 sequence = 6;             // MUST be greater than the last book sequence
+}
+
+// body = serialized MakerBook or Cancel.
+message Signed {
+  bytes body = 1;
+  bytes signature = 2;
+}
+
+message Envelope {
+  oneof kind {
+    Signed book = 1;
+    Signed cancel = 2;
+  }
+}

@@ -13,6 +13,8 @@ import ccxt.async_support as ccxt
 
 from satkas.core.swapper.maker import Maker
 from satkas.core.p2p.maker_p2p_node import MakerNode
+from satkas.core.p2p.offers_client import p2p_network
+from satkas.core.p2p.offers_maker_node import OffersMakerNode
 
 
 load_dotenv()
@@ -91,8 +93,11 @@ if __name__ == '__main__':
     # note: update_offers endpoint will overwrite previous offers
 
     # now start the p2p node, this will automatically take care of starting the maker swapper
+    # P2P_NETWORK=offers announces the book through a local p2p-offers daemon instead of satkas P2P
+    # (P2P_OFFERS_DATA_DIR, default ~/.p2p-offers)
     loop = asyncio.get_event_loop()
-    p2p_maker = MakerNode(loop, maker)
+    node_class = OffersMakerNode if p2p_network() == 'offers' else MakerNode
+    p2p_maker = node_class(loop, maker)
     loop.run_until_complete(p2p_maker.start())
 
     # if you want to run a maker without p2p you can directly start the swapper:
