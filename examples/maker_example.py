@@ -13,6 +13,8 @@ import ccxt.async_support as ccxt
 
 from satkas.core.swapper.maker import Maker
 from satkas.core.p2p.maker_p2p_node import MakerNode
+from satkas.core.p2p.discovery_client import p2p_network
+from satkas.core.p2p.discovery_maker_node import DiscoveryMakerNode
 
 
 load_dotenv()
@@ -91,8 +93,12 @@ if __name__ == '__main__':
     # note: update_offers endpoint will overwrite previous offers
 
     # now start the p2p node, this will automatically take care of starting the maker swapper
+    # P2P_NETWORK=discovery announces presence (directions + swap endpoint, no prices) through a
+    # local p2p-market-discovery daemon instead of satkas P2P (P2P_DISCOVERY_DATA_DIR, default
+    # ~/.p2p-market-discovery). Takers fetch prices directly from the swap endpoint.
     loop = asyncio.get_event_loop()
-    p2p_maker = MakerNode(loop, maker)
+    node_class = DiscoveryMakerNode if p2p_network() == 'discovery' else MakerNode
+    p2p_maker = node_class(loop, maker)
     loop.run_until_complete(p2p_maker.start())
 
     # if you want to run a maker without p2p you can directly start the swapper:

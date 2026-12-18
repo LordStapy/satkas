@@ -57,4 +57,47 @@ Swaps work in **both directions**, users can exchange:
 
 ---
 
+### p2p-offers network
+
+SatKas makers and takers are compatible with [p2p-offers](https://github.com/thesheepcat/p2p-offers), a peer-to-peer network for maker offers. They can use it instead of the SatKas P2P network: SatKas talks only to a p2p-offers daemon on the same machine, and the daemon joins the network. The maker signs its offers with its SatKas node key, so the key never leaves SatKas.
+
+The two networks are separate: a taker on p2p-offers only sees makers publishing on p2p-offers. SatKas P2P stays the default.
+
+**Requirements:** a p2p-offers daemon running on the same machine, as the same user, in Tor mode (SatKas makers are reached at `.onion` addresses). See the [p2p-offers README](https://github.com/thesheepcat/p2p-offers) to set it up.
+
+**Configuration** (environment variables, for both maker and taker):
+
+| Variable | Value |
+|---|---|
+| `P2P_NETWORK` | `offers` to use p2p-offers, `satkas` (default) for SatKas P2P |
+| `P2P_OFFERS_DATA_DIR` | The daemon's `data_dir`, default `~/.p2p-offers`. SatKas connects to `node.sock` and reads the access cookie from `.cookie` in this folder |
+| `P2P_OFFERS_SOCKET` | Optional: the daemon's API socket, if it is not `<data_dir>/node.sock` |
+
+**Taker:**
+
+```
+P2P_NETWORK=offers satkas
+```
+
+The same applies to `satkas --server`. Makers appear in the order book and in the peer list once their offers reach the daemon: within 60–90 seconds after the daemon starts. Swaps still go through Tor: the taker contacts the maker's `.onion` directly.
+
+**Maker:**
+
+```
+P2P_NETWORK=offers python examples/maker_example.py
+```
+
+If you start your maker from your own script (for example, an adapted copy of `examples/maker_example.py`), use `OffersMakerNode` instead of `MakerNode`:
+
+```python
+from satkas.core.p2p.offers_maker_node import OffersMakerNode
+
+p2p_maker = OffersMakerNode(loop, maker)
+loop.run_until_complete(p2p_maker.start())
+```
+
+The maker publishes its offers when it starts, as soon as prices change, and every 60 seconds, and withdraws them when it stops. Its swap endpoint is its own `.onion` (Tor control port needed, as for any SatKas maker). If the daemon has no peers yet, publishing is retried every 10 seconds.
+
+---
+
 For feedback and suggestions: tag me in Kaspa Official Discord server or drop a message on Telegram (@LordStapy)

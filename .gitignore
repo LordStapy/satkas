@@ -13,3 +13,5 @@ dist/
 satkas/core/db/satkas.db
 satkas/core/klib/wallet.proto
 satkas/core/klib/wallet_pb2.py
+
+docs/CURRENT_THREATS.md
