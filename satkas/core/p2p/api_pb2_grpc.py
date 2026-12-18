@@ -25,7 +25,7 @@ if _version_not_supported:
     )
 
 
-class OfferNodeStub(object):
+class NodeStub(object):
     """Missing associated documentation comment in .proto file."""
 
     def __init__(self, channel):
@@ -34,72 +34,51 @@ class OfferNodeStub(object):
         Args:
             channel: A grpc.Channel.
         """
-        self.Subscribe = channel.unary_unary(
-                '/offers.api.v1.OfferNode/Subscribe',
-                request_serializer=api__pb2.MarketRequest.SerializeToString,
-                response_deserializer=api__pb2.Empty.FromString,
-                _registered_method=True)
-        self.Unsubscribe = channel.unary_unary(
-                '/offers.api.v1.OfferNode/Unsubscribe',
-                request_serializer=api__pb2.MarketRequest.SerializeToString,
-                response_deserializer=api__pb2.Empty.FromString,
-                _registered_method=True)
         self.PublishSigned = channel.unary_unary(
-                '/offers.api.v1.OfferNode/PublishSigned',
+                '/makers.api.v1.Node/PublishSigned',
                 request_serializer=api__pb2.PublishSignedRequest.SerializeToString,
                 response_deserializer=api__pb2.Empty.FromString,
                 _registered_method=True)
-        self.Offers = channel.unary_unary(
-                '/offers.api.v1.OfferNode/Offers',
-                request_serializer=api__pb2.OffersRequest.SerializeToString,
-                response_deserializer=api__pb2.OffersResponse.FromString,
+        self.OnlineMakers = channel.unary_unary(
+                '/makers.api.v1.Node/OnlineMakers',
+                request_serializer=api__pb2.OnlineMakersRequest.SerializeToString,
+                response_deserializer=api__pb2.OnlineMakersResponse.FromString,
                 _registered_method=True)
         self.Events = channel.unary_stream(
-                '/offers.api.v1.OfferNode/Events',
+                '/makers.api.v1.Node/Events',
                 request_serializer=api__pb2.EventsRequest.SerializeToString,
                 response_deserializer=api__pb2.NodeEvent.FromString,
                 _registered_method=True)
         self.Status = channel.unary_unary(
-                '/offers.api.v1.OfferNode/Status',
+                '/makers.api.v1.Node/Status',
                 request_serializer=api__pb2.Empty.SerializeToString,
                 response_deserializer=api__pb2.NodeStatus.FromString,
                 _registered_method=True)
         self.ContactAddresses = channel.unary_unary(
-                '/offers.api.v1.OfferNode/ContactAddresses',
+                '/makers.api.v1.Node/ContactAddresses',
                 request_serializer=api__pb2.Empty.SerializeToString,
                 response_deserializer=api__pb2.ContactAddressesResponse.FromString,
                 _registered_method=True)
         self.Metrics = channel.unary_unary(
-                '/offers.api.v1.OfferNode/Metrics',
+                '/makers.api.v1.Node/Metrics',
                 request_serializer=api__pb2.Empty.SerializeToString,
                 response_deserializer=api__pb2.MetricsResponse.FromString,
                 _registered_method=True)
 
 
-class OfferNodeServicer(object):
+class NodeServicer(object):
     """Missing associated documentation comment in .proto file."""
 
-    def Subscribe(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
-    def Unsubscribe(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
     def PublishSigned(self, request, context):
-        """A serialized offers.v1.Envelope (signed MakerBook or Cancel).
+        """A serialized makers.v1.Envelope (signed MakerOnline or MakerOffline).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def Offers(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+    def OnlineMakers(self, request, context):
+        """The makers currently online, as known to this node.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -131,27 +110,17 @@ class OfferNodeServicer(object):
         raise NotImplementedError('Method not implemented!')
 
 
-def add_OfferNodeServicer_to_server(servicer, server):
+def add_NodeServicer_to_server(servicer, server):
     rpc_method_handlers = {
-            'Subscribe': grpc.unary_unary_rpc_method_handler(
-                    servicer.Subscribe,
-                    request_deserializer=api__pb2.MarketRequest.FromString,
-                    response_serializer=api__pb2.Empty.SerializeToString,
-            ),
-            'Unsubscribe': grpc.unary_unary_rpc_method_handler(
-                    servicer.Unsubscribe,
-                    request_deserializer=api__pb2.MarketRequest.FromString,
-                    response_serializer=api__pb2.Empty.SerializeToString,
-            ),
             'PublishSigned': grpc.unary_unary_rpc_method_handler(
                     servicer.PublishSigned,
                     request_deserializer=api__pb2.PublishSignedRequest.FromString,
                     response_serializer=api__pb2.Empty.SerializeToString,
             ),
-            'Offers': grpc.unary_unary_rpc_method_handler(
-                    servicer.Offers,
-                    request_deserializer=api__pb2.OffersRequest.FromString,
-                    response_serializer=api__pb2.OffersResponse.SerializeToString,
+            'OnlineMakers': grpc.unary_unary_rpc_method_handler(
+                    servicer.OnlineMakers,
+                    request_deserializer=api__pb2.OnlineMakersRequest.FromString,
+                    response_serializer=api__pb2.OnlineMakersResponse.SerializeToString,
             ),
             'Events': grpc.unary_stream_rpc_method_handler(
                     servicer.Events,
@@ -175,68 +144,14 @@ def add_OfferNodeServicer_to_server(servicer, server):
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'offers.api.v1.OfferNode', rpc_method_handlers)
+            'makers.api.v1.Node', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('offers.api.v1.OfferNode', rpc_method_handlers)
+    server.add_registered_method_handlers('makers.api.v1.Node', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
-class OfferNode(object):
+class Node(object):
     """Missing associated documentation comment in .proto file."""
-
-    @staticmethod
-    def Subscribe(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/offers.api.v1.OfferNode/Subscribe',
-            api__pb2.MarketRequest.SerializeToString,
-            api__pb2.Empty.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def Unsubscribe(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/offers.api.v1.OfferNode/Unsubscribe',
-            api__pb2.MarketRequest.SerializeToString,
-            api__pb2.Empty.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
 
     @staticmethod
     def PublishSigned(request,
@@ -252,7 +167,7 @@ class OfferNode(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/offers.api.v1.OfferNode/PublishSigned',
+            '/makers.api.v1.Node/PublishSigned',
             api__pb2.PublishSignedRequest.SerializeToString,
             api__pb2.Empty.FromString,
             options,
@@ -266,7 +181,7 @@ class OfferNode(object):
             _registered_method=True)
 
     @staticmethod
-    def Offers(request,
+    def OnlineMakers(request,
             target,
             options=(),
             channel_credentials=None,
@@ -279,9 +194,9 @@ class OfferNode(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/offers.api.v1.OfferNode/Offers',
-            api__pb2.OffersRequest.SerializeToString,
-            api__pb2.OffersResponse.FromString,
+            '/makers.api.v1.Node/OnlineMakers',
+            api__pb2.OnlineMakersRequest.SerializeToString,
+            api__pb2.OnlineMakersResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -306,7 +221,7 @@ class OfferNode(object):
         return grpc.experimental.unary_stream(
             request,
             target,
-            '/offers.api.v1.OfferNode/Events',
+            '/makers.api.v1.Node/Events',
             api__pb2.EventsRequest.SerializeToString,
             api__pb2.NodeEvent.FromString,
             options,
@@ -333,7 +248,7 @@ class OfferNode(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/offers.api.v1.OfferNode/Status',
+            '/makers.api.v1.Node/Status',
             api__pb2.Empty.SerializeToString,
             api__pb2.NodeStatus.FromString,
             options,
@@ -360,7 +275,7 @@ class OfferNode(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/offers.api.v1.OfferNode/ContactAddresses',
+            '/makers.api.v1.Node/ContactAddresses',
             api__pb2.Empty.SerializeToString,
             api__pb2.ContactAddressesResponse.FromString,
             options,
@@ -387,7 +302,7 @@ class OfferNode(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/offers.api.v1.OfferNode/Metrics',
+            '/makers.api.v1.Node/Metrics',
             api__pb2.Empty.SerializeToString,
             api__pb2.MetricsResponse.FromString,
             options,

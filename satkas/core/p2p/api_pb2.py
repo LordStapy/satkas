@@ -22,56 +22,54 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
-from . import offer_pb2 as offer__pb2
+from . import makers_pb2 as makers__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\tapi.proto\x12\roffers.api.v1\x1a\x0boffer.proto\"\x07\n\x05\x45mpty\"\x1f\n\rMarketRequest\x12\x0e\n\x06market\x18\x01 \x01(\t\"(\n\x14PublishSignedRequest\x12\x10\n\x08\x65nvelope\x18\x01 \x01(\x0c\"2\n\rOffersRequest\x12\x0e\n\x06market\x18\x01 \x01(\t\x12\x11\n\tswap_type\x18\x02 \x01(\t\"\x91\x01\n\nStoredBook\x12\"\n\x04\x62ook\x18\x01 \x01(\x0b\x32\x14.offers.v1.MakerBook\x12\x10\n\x08\x65nvelope\x18\x02 \x01(\x0c\x12\x16\n\x0ereceived_at_ms\x18\x03 \x01(\x04\x12\x18\n\x10maker_pubkey_hex\x18\x04 \x01(\t\x12\x1b\n\x13satkas_payload_json\x18\x05 \x01(\t\":\n\x0eOffersResponse\x12(\n\x05\x62ooks\x18\x01 \x03(\x0b\x32\x19.offers.api.v1.StoredBook\"\x1f\n\rEventsRequest\x12\x0e\n\x06market\x18\x01 \x01(\t\"\xdb\x01\n\x0b\x42ookRemoved\x12$\n\x08key_type\x18\x01 \x01(\x0e\x32\x12.offers.v1.KeyType\x12\x18\n\x10maker_pubkey_hex\x18\x02 \x01(\t\x12\x0e\n\x06market\x18\x03 \x01(\t\x12\x31\n\x06reason\x18\x04 \x01(\x0e\x32!.offers.api.v1.BookRemoved.Reason\"I\n\x06Reason\x12\x16\n\x12REASON_UNSPECIFIED\x10\x00\x12\x0b\n\x07\x45XPIRED\x10\x01\x12\r\n\tCANCELLED\x10\x02\x12\x0b\n\x07\x45VICTED\x10\x03\".\n\tPeerEvent\x12\x0f\n\x07peer_id\x18\x01 \x01(\t\x12\x10\n\x08outbound\x18\x02 \x01(\x08\"5\n\rBelowMinPeers\x12\x11\n\tconnected\x18\x01 \x01(\r\x12\x11\n\tmin_peers\x18\x02 \x01(\r\"/\n\rPublishFailed\x12\x0e\n\x06market\x18\x01 \x01(\t\x12\x0e\n\x06reason\x18\x02 \x01(\t\"\x18\n\x06Lagged\x12\x0e\n\x06missed\x18\x01 \x01(\x04\"\xb0\x03\n\tNodeEvent\x12/\n\nbook_added\x18\x01 \x01(\x0b\x32\x19.offers.api.v1.StoredBookH\x00\x12\x31\n\x0c\x62ook_updated\x18\x02 \x01(\x0b\x32\x19.offers.api.v1.StoredBookH\x00\x12\x32\n\x0c\x62ook_removed\x18\x03 \x01(\x0b\x32\x1a.offers.api.v1.BookRemovedH\x00\x12\x32\n\x0epeer_connected\x18\x04 \x01(\x0b\x32\x18.offers.api.v1.PeerEventH\x00\x12\x35\n\x11peer_disconnected\x18\x05 \x01(\x0b\x32\x18.offers.api.v1.PeerEventH\x00\x12\x37\n\x0f\x62\x65low_min_peers\x18\x06 \x01(\x0b\x32\x1c.offers.api.v1.BelowMinPeersH\x00\x12\x36\n\x0epublish_failed\x18\x07 \x01(\x0b\x32\x1c.offers.api.v1.PublishFailedH\x00\x12\'\n\x06lagged\x18\x08 \x01(\x0b\x32\x15.offers.api.v1.LaggedH\x00\x42\x06\n\x04kind\"C\n\x08MeshInfo\x12\x0e\n\x06market\x18\x01 \x01(\t\x12\x12\n\nmesh_peers\x18\x02 \x01(\r\x12\x13\n\x0btopic_peers\x18\x03 \x01(\r\"M\n\x08PeerInfo\x12\x0f\n\x07peer_id\x18\x01 \x01(\t\x12\x10\n\x08outbound\x18\x02 \x01(\x08\x12\x0f\n\x07\x61\x64\x64ress\x18\x03 \x01(\t\x12\r\n\x05score\x18\x04 \x01(\x01\"+\n\nMarketSize\x12\x0e\n\x06market\x18\x01 \x01(\t\x12\r\n\x05\x62ooks\x18\x02 \x01(\x04\"\x94\x03\n\nNodeStatus\x12\x0f\n\x07peer_id\x18\x01 \x01(\t\x12\x14\n\x0cnetwork_mode\x18\x02 \x01(\t\x12\x17\n\x0f\x63onnected_peers\x18\x03 \x01(\r\x12\x16\n\x0eoutbound_peers\x18\x04 \x01(\r\x12\x18\n\x10listen_addresses\x18\x05 \x03(\t\x12\x1a\n\x12\x65xternal_addresses\x18\x06 \x03(\t\x12\x15\n\rsubscriptions\x18\x07 \x03(\t\x12%\n\x04mesh\x18\x08 \x03(\x0b\x32\x17.offers.api.v1.MeshInfo\x12\x14\n\x0c\x62ook_entries\x18\t \x01(\x04\x12\x32\n\x0f\x62ook_per_market\x18\n \x03(\x0b\x32\x19.offers.api.v1.MarketSize\x12\x13\n\x0bknown_peers\x18\x0b \x01(\r\x12\x1b\n\x13routing_table_peers\x18\x0c \x01(\r\x12&\n\x05peers\x18\r \x03(\x0b\x32\x17.offers.api.v1.PeerInfo\x12\x16\n\x0e\x62ootstrap_node\x18\x0e \x01(\x08\"-\n\x18\x43ontactAddressesResponse\x12\x11\n\taddresses\x18\x01 \x03(\t\"&\n\x0fMetricsResponse\x12\x13\n\x0bopenmetrics\x18\x01 \x01(\t2\xb5\x04\n\tOfferNode\x12?\n\tSubscribe\x12\x1c.offers.api.v1.MarketRequest\x1a\x14.offers.api.v1.Empty\x12\x41\n\x0bUnsubscribe\x12\x1c.offers.api.v1.MarketRequest\x1a\x14.offers.api.v1.Empty\x12J\n\rPublishSigned\x12#.offers.api.v1.PublishSignedRequest\x1a\x14.offers.api.v1.Empty\x12\x45\n\x06Offers\x12\x1c.offers.api.v1.OffersRequest\x1a\x1d.offers.api.v1.OffersResponse\x12\x42\n\x06\x45vents\x12\x1c.offers.api.v1.EventsRequest\x1a\x18.offers.api.v1.NodeEvent0\x01\x12\x39\n\x06Status\x12\x14.offers.api.v1.Empty\x1a\x19.offers.api.v1.NodeStatus\x12Q\n\x10\x43ontactAddresses\x12\x14.offers.api.v1.Empty\x1a\'.offers.api.v1.ContactAddressesResponse\x12?\n\x07Metrics\x12\x14.offers.api.v1.Empty\x1a\x1e.offers.api.v1.MetricsResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\tapi.proto\x12\rmakers.api.v1\x1a\x0cmakers.proto\"\x07\n\x05\x45mpty\"(\n\x14PublishSignedRequest\x12\x10\n\x08\x65nvelope\x18\x01 \x01(\x0c\"7\n\x0f\x44irectionFilter\x12\x12\n\nfrom_asset\x18\x01 \x01(\t\x12\x10\n\x08to_asset\x18\x02 \x01(\t\"E\n\x13OnlineMakersRequest\x12.\n\x06\x66ilter\x18\x01 \x01(\x0b\x32\x1e.makers.api.v1.DirectionFilter\"\x7f\n\x0bOnlineMaker\x12,\n\x0c\x61nnouncement\x18\x01 \x01(\x0b\x32\x16.makers.v1.MakerOnline\x12\x10\n\x08\x65nvelope\x18\x02 \x01(\x0c\x12\x16\n\x0ereceived_at_ms\x18\x03 \x01(\x04\x12\x18\n\x10maker_pubkey_hex\x18\x04 \x01(\t\"B\n\x14OnlineMakersResponse\x12*\n\x06makers\x18\x01 \x03(\x0b\x32\x1a.makers.api.v1.OnlineMaker\"?\n\rEventsRequest\x12.\n\x06\x66ilter\x18\x01 \x01(\x0b\x32\x1e.makers.api.v1.DirectionFilter\"\xec\x01\n\x10MakerWentOffline\x12$\n\x08key_type\x18\x01 \x01(\x0e\x32\x12.makers.v1.KeyType\x12\x18\n\x10maker_pubkey_hex\x18\x02 \x01(\t\x12\x36\n\x06reason\x18\x03 \x01(\x0e\x32&.makers.api.v1.MakerWentOffline.Reason\"`\n\x06Reason\x12\x16\n\x12REASON_UNSPECIFIED\x10\x00\x12\r\n\tANNOUNCED\x10\x01\x12\x0b\n\x07\x45XPIRED\x10\x02\x12\x0b\n\x07\x45VICTED\x10\x03\x12\x15\n\x11NO_LONGER_MATCHES\x10\x04\".\n\tPeerEvent\x12\x0f\n\x07peer_id\x18\x01 \x01(\t\x12\x10\n\x08outbound\x18\x02 \x01(\x08\"5\n\rBelowMinPeers\x12\x11\n\tconnected\x18\x01 \x01(\r\x12\x11\n\tmin_peers\x18\x02 \x01(\r\"\x1f\n\rPublishFailed\x12\x0e\n\x06reason\x18\x01 \x01(\t\"\x18\n\x06Lagged\x12\x0e\n\x06missed\x18\x01 \x01(\x04\"\xbb\x03\n\tNodeEvent\x12\x32\n\x0cmaker_online\x18\x01 \x01(\x0b\x32\x1a.makers.api.v1.OnlineMakerH\x00\x12\x33\n\rmaker_updated\x18\x02 \x01(\x0b\x32\x1a.makers.api.v1.OnlineMakerH\x00\x12\x38\n\rmaker_offline\x18\x03 \x01(\x0b\x32\x1f.makers.api.v1.MakerWentOfflineH\x00\x12\x32\n\x0epeer_connected\x18\x04 \x01(\x0b\x32\x18.makers.api.v1.PeerEventH\x00\x12\x35\n\x11peer_disconnected\x18\x05 \x01(\x0b\x32\x18.makers.api.v1.PeerEventH\x00\x12\x37\n\x0f\x62\x65low_min_peers\x18\x06 \x01(\x0b\x32\x1c.makers.api.v1.BelowMinPeersH\x00\x12\x36\n\x0epublish_failed\x18\x07 \x01(\x0b\x32\x1c.makers.api.v1.PublishFailedH\x00\x12\'\n\x06lagged\x18\x08 \x01(\x0b\x32\x15.makers.api.v1.LaggedH\x00\x42\x06\n\x04kind\"3\n\x08MeshInfo\x12\x12\n\nmesh_peers\x18\x01 \x01(\r\x12\x13\n\x0btopic_peers\x18\x02 \x01(\r\"M\n\x08PeerInfo\x12\x0f\n\x07peer_id\x18\x01 \x01(\t\x12\x10\n\x08outbound\x18\x02 \x01(\x08\x12\x0f\n\x07\x61\x64\x64ress\x18\x03 \x01(\t\x12\r\n\x05score\x18\x04 \x01(\x01\"\xca\x02\n\nNodeStatus\x12\x0f\n\x07peer_id\x18\x01 \x01(\t\x12\x14\n\x0cnetwork_mode\x18\x02 \x01(\t\x12\x17\n\x0f\x63onnected_peers\x18\x03 \x01(\r\x12\x16\n\x0eoutbound_peers\x18\x04 \x01(\r\x12\x18\n\x10listen_addresses\x18\x05 \x03(\t\x12\x1a\n\x12\x65xternal_addresses\x18\x06 \x03(\t\x12%\n\x04mesh\x18\x07 \x01(\x0b\x32\x17.makers.api.v1.MeshInfo\x12\x15\n\ronline_makers\x18\x08 \x01(\x04\x12\x13\n\x0bknown_peers\x18\t \x01(\r\x12\x1b\n\x13routing_table_peers\x18\n \x01(\r\x12&\n\x05peers\x18\x0b \x03(\x0b\x32\x17.makers.api.v1.PeerInfo\x12\x16\n\x0e\x62ootstrap_node\x18\x0c \x01(\x08\"-\n\x18\x43ontactAddressesResponse\x12\x11\n\taddresses\x18\x01 \x03(\t\"&\n\x0fMetricsResponse\x12\x13\n\x0bopenmetrics\x18\x01 \x01(\t2\xbe\x03\n\x04Node\x12J\n\rPublishSigned\x12#.makers.api.v1.PublishSignedRequest\x1a\x14.makers.api.v1.Empty\x12W\n\x0cOnlineMakers\x12\".makers.api.v1.OnlineMakersRequest\x1a#.makers.api.v1.OnlineMakersResponse\x12\x42\n\x06\x45vents\x12\x1c.makers.api.v1.EventsRequest\x1a\x18.makers.api.v1.NodeEvent0\x01\x12\x39\n\x06Status\x12\x14.makers.api.v1.Empty\x1a\x19.makers.api.v1.NodeStatus\x12Q\n\x10\x43ontactAddresses\x12\x14.makers.api.v1.Empty\x1a\'.makers.api.v1.ContactAddressesResponse\x12?\n\x07Metrics\x12\x14.makers.api.v1.Empty\x1a\x1e.makers.api.v1.MetricsResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'api_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_EMPTY']._serialized_start=41
-  _globals['_EMPTY']._serialized_end=48
-  _globals['_MARKETREQUEST']._serialized_start=50
-  _globals['_MARKETREQUEST']._serialized_end=81
-  _globals['_PUBLISHSIGNEDREQUEST']._serialized_start=83
-  _globals['_PUBLISHSIGNEDREQUEST']._serialized_end=123
-  _globals['_OFFERSREQUEST']._serialized_start=125
-  _globals['_OFFERSREQUEST']._serialized_end=175
-  _globals['_STOREDBOOK']._serialized_start=178
-  _globals['_STOREDBOOK']._serialized_end=323
-  _globals['_OFFERSRESPONSE']._serialized_start=325
-  _globals['_OFFERSRESPONSE']._serialized_end=383
-  _globals['_EVENTSREQUEST']._serialized_start=385
-  _globals['_EVENTSREQUEST']._serialized_end=416
-  _globals['_BOOKREMOVED']._serialized_start=419
-  _globals['_BOOKREMOVED']._serialized_end=638
-  _globals['_BOOKREMOVED_REASON']._serialized_start=565
-  _globals['_BOOKREMOVED_REASON']._serialized_end=638
-  _globals['_PEEREVENT']._serialized_start=640
-  _globals['_PEEREVENT']._serialized_end=686
-  _globals['_BELOWMINPEERS']._serialized_start=688
-  _globals['_BELOWMINPEERS']._serialized_end=741
-  _globals['_PUBLISHFAILED']._serialized_start=743
-  _globals['_PUBLISHFAILED']._serialized_end=790
-  _globals['_LAGGED']._serialized_start=792
-  _globals['_LAGGED']._serialized_end=816
-  _globals['_NODEEVENT']._serialized_start=819
-  _globals['_NODEEVENT']._serialized_end=1251
-  _globals['_MESHINFO']._serialized_start=1253
-  _globals['_MESHINFO']._serialized_end=1320
-  _globals['_PEERINFO']._serialized_start=1322
-  _globals['_PEERINFO']._serialized_end=1399
-  _globals['_MARKETSIZE']._serialized_start=1401
-  _globals['_MARKETSIZE']._serialized_end=1444
-  _globals['_NODESTATUS']._serialized_start=1447
-  _globals['_NODESTATUS']._serialized_end=1851
-  _globals['_CONTACTADDRESSESRESPONSE']._serialized_start=1853
-  _globals['_CONTACTADDRESSESRESPONSE']._serialized_end=1898
-  _globals['_METRICSRESPONSE']._serialized_start=1900
-  _globals['_METRICSRESPONSE']._serialized_end=1938
-  _globals['_OFFERNODE']._serialized_start=1941
-  _globals['_OFFERNODE']._serialized_end=2506
+  _globals['_EMPTY']._serialized_start=42
+  _globals['_EMPTY']._serialized_end=49
+  _globals['_PUBLISHSIGNEDREQUEST']._serialized_start=51
+  _globals['_PUBLISHSIGNEDREQUEST']._serialized_end=91
+  _globals['_DIRECTIONFILTER']._serialized_start=93
+  _globals['_DIRECTIONFILTER']._serialized_end=148
+  _globals['_ONLINEMAKERSREQUEST']._serialized_start=150
+  _globals['_ONLINEMAKERSREQUEST']._serialized_end=219
+  _globals['_ONLINEMAKER']._serialized_start=221
+  _globals['_ONLINEMAKER']._serialized_end=348
+  _globals['_ONLINEMAKERSRESPONSE']._serialized_start=350
+  _globals['_ONLINEMAKERSRESPONSE']._serialized_end=416
+  _globals['_EVENTSREQUEST']._serialized_start=418
+  _globals['_EVENTSREQUEST']._serialized_end=481
+  _globals['_MAKERWENTOFFLINE']._serialized_start=484
+  _globals['_MAKERWENTOFFLINE']._serialized_end=720
+  _globals['_MAKERWENTOFFLINE_REASON']._serialized_start=624
+  _globals['_MAKERWENTOFFLINE_REASON']._serialized_end=720
+  _globals['_PEEREVENT']._serialized_start=722
+  _globals['_PEEREVENT']._serialized_end=768
+  _globals['_BELOWMINPEERS']._serialized_start=770
+  _globals['_BELOWMINPEERS']._serialized_end=823
+  _globals['_PUBLISHFAILED']._serialized_start=825
+  _globals['_PUBLISHFAILED']._serialized_end=856
+  _globals['_LAGGED']._serialized_start=858
+  _globals['_LAGGED']._serialized_end=882
+  _globals['_NODEEVENT']._serialized_start=885
+  _globals['_NODEEVENT']._serialized_end=1328
+  _globals['_MESHINFO']._serialized_start=1330
+  _globals['_MESHINFO']._serialized_end=1381
+  _globals['_PEERINFO']._serialized_start=1383
+  _globals['_PEERINFO']._serialized_end=1460
+  _globals['_NODESTATUS']._serialized_start=1463
+  _globals['_NODESTATUS']._serialized_end=1793
+  _globals['_CONTACTADDRESSESRESPONSE']._serialized_start=1795
+  _globals['_CONTACTADDRESSESRESPONSE']._serialized_end=1840
+  _globals['_METRICSRESPONSE']._serialized_start=1842
+  _globals['_METRICSRESPONSE']._serialized_end=1880
+  _globals['_NODE']._serialized_start=1883
+  _globals['_NODE']._serialized_end=2329
 # @@protoc_insertion_point(module_scope)

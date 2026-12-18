@@ -1,7 +1,7 @@
 import asyncio
 
-from satkas.core.p2p.offers_client import p2p_network
-from satkas.core.p2p.offers_taker_node import OffersTakerNode
+from satkas.core.p2p.discovery_client import p2p_network
+from satkas.core.p2p.discovery_taker_node import DiscoveryTakerNode
 from satkas.core.p2p.taker_p2p_node import TakerNode
 from satkas.core.services import ServiceManager
 from satkas.core.swapper.taker import Taker
@@ -27,8 +27,8 @@ class Runtime:
         # Taker queues its resume task on creation; the quick swap screen
         # follows it by polling taker.resuming.
         self.taker = Taker(wallet_passwd='', service_manager=self.service_manager)
-        # P2P_NETWORK=offers: makers come from the local p2p-offers daemon.
-        node_class = OffersTakerNode if p2p_network() == 'offers' else TakerNode
+        # P2P_NETWORK=discovery: makers come from the local p2p-market-discovery daemon.
+        node_class = DiscoveryTakerNode if p2p_network() == 'discovery' else TakerNode
         self.taker_p2p = node_class(asyncio.get_running_loop(), self.taker)
         asyncio.create_task(self.taker_p2p.status_check(infinite_loop=True))
 
